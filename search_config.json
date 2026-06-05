@@ -1,0 +1,15 @@
+{
+    "search_url": "https://hh.ru/search/vacancy",
+    "params": {
+        "text": "Python",
+        "salary": "200000",
+        "ored_clusters": "true",
+        "experience": "between3And6",
+        "enable_snippets": "true",
+        "work_format": "REMOTE",
+        "hhtmFrom": "vacancy_search_list",
+        "hhtmFromLabel": "vacancy_search_line",
+        "page": "0"
+    },
+    "search_fields": ["name", "company_name", "description"]
+}
