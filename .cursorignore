@@ -1,0 +1,48 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+ENV/
+*.egg-info/
+dist/
+build/
+
+# Virtual Environment
+.venv/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Environment variables
+.env
+.env.local
+.env.backup
+
+# Sensitive data
+*.key
+*.pem
+
+# Runtime logs (HTML, HAR)
+logs/*
+!logs/.gitkeep
+!logs/pages/
+logs/pages/*
+!logs/pages/.gitkeep
+!logs/har/
+logs/har/*
+!logs/har/.gitkeep
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Redis dump
+dump.rdb

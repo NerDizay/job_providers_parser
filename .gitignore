@@ -27,20 +27,18 @@ build/
 .env.backup
 
 # Sensitive data
-cookies.json
 *.key
 *.pem
 
-# User config (can contain personal text)
-cover_letter.json
-
-# Data files (temporary)
-data/*.json
-!data/.gitkeep
-
-# Logs
-*.log
-logs/
+# Runtime logs (HTML, HAR) — track dirs, ignore contents
+logs/*
+!logs/.gitkeep
+!logs/pages/
+logs/pages/*
+!logs/pages/.gitkeep
+!logs/har/
+logs/har/*
+!logs/har/.gitkeep
 
 # OS
 .DS_Store

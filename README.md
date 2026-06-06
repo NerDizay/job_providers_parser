@@ -1,136 +1,177 @@
-# HH.ru Parser - Автоматический парсер с откликами
+# HH.ru Parser — автоматический парсер с откликами
 
 Модульный парсер вакансий hh.ru с автоматическими откликами и анти-детектом.
 
-## ✨ Возможности
+## Возможности
 
-- ✅ Авторизация через email/пароль или cookies
-- ✅ Парсинг вакансий с поисковой выдачи
-- ✅ Автоматические отклики на вакансии (--click)
-- ✅ Обработка модальных окон (подтверждение страны, сопроводительное)
-- ✅ Анти-детект: рандомные задержки 5-15 сек, движения мыши
-- ✅ Дедупликация вакансий через Redis
-- ✅ Сохранение данных в JSON
+- Авторизация через email/пароль или cookies из PostgreSQL
+- Парсинг вакансий с поисковой выдачи
+- Автоматические отклики (`--click`)
+- Обработка модальных окон (подтверждение страны, сопроводительное, вопросы)
+- Анти-детект: `PageHumanizer` с рандомными паузами и профилями `fast` / `normal` / `safe`
+- Хранение в PostgreSQL (1 вакансия = 1 строка)
+- Сохранение HTML-страниц и HAR-сессий в `logs/`
+- Django admin для просмотра данных
 
-## 🚀 Быстрый старт
+## Быстрый старт
 
-### 1. Установка
+### 1. Окружение
 
 ```bash
-pip install -r requirements.txt
+source ~/.pyenv/activate # Только для Кости, обычно достаточно установить pyenv и следовать инструкциям в терминале, чтобы pyenv был доступен в любом терминале
+pyenv activate hh_hh
+python -m pip install -r requirements.txt
 playwright install chromium
 ```
 
-### 2. Настройка .env
+### 2. Настройка `.env`
 
 ```bash
-# Файл уже создан, проверьте настройки
-cat .env
+cp .env.example .env
+# заполните HH_EMAIL, HH_PASSWORD и параметры PostgreSQL
 ```
 
-### 3. Запуск Redis
+### 3. PostgreSQL
+
+Таблицы `vacancies`, `cookies`, `collection_stats` создаются автоматически при первом запуске.
+
+### 4. Запуск
 
 ```bash
-docker run -d -p 6379:6379 -e REDIS_PASSWORD=redis_2026 redis:7-alpine redis-server --requirepass redis_2026
-```
+python main.py --help
 
-### 4. Запуск парсера
-
-```bash
-# Только парсинг вакансий
+# Только парсинг
 python main.py
 
-# Парсинг + автоматические отклики
+# С cookies + отклики
 python main.py --use-cookies --click
+
+# Дополнительные опции
+python main.py --max-pages 3 --profile safe --headless
 ```
 
-## 📋 Флаги запуска
+### 5. Тесты и типы
+
+```bash
+python -m pytest tests/ -v
+python -m mypy parser main.py
+```
+
+## Флаги запуска
 
 | Флаг | Описание |
 |------|----------|
-| (без флагов) | Парсинг вакансий (1 страница) |
-| `--use-cookies` | Использовать сохранённые cookies |
+| (без флагов) | Парсинг вакансий |
+| `--use-cookies` | Использовать cookies из PostgreSQL |
 | `--click` | Автоматические отклики после парсинга |
+| `--continue-on-error` | При ошибке отклика продолжить остальные (по умолчанию — стоп на первой) |
+| `--max-pages N` | Страниц поиска (переопределяет `.env`) |
+| `--profile` | `fast` / `normal` / `safe` |
+| `--headless` / `--no-headless` | Режим браузера |
 
-## ⚙️ Конфигурация
+## Конфигурация
 
-### .env файл
+Параметры в `.env`:
 
 ```env
-# Авторизация hh.ru
 HH_EMAIL=your_email@example.com
 HH_PASSWORD=your_password
 
-# Redis
-REDIS_HOST=localhost
-REDIS_PORT=6379
-REDIS_PASSWORD=redis_2026
-REDIS_DEFAULT_TTL=3600
+POSTGRES_HOST=localhost
+POSTGRES_PORT=5432
+POSTGRES_DATABASE=postgres
+POSTGRES_USER=postgres
+POSTGRES_PASSWORD=postgres
 
-# Парсинг
 MAX_PAGES=1
-MIN_RESPONSE_DELAY=5000
-MAX_RESPONSE_DELAY=15000
-
-# Браузер
 BROWSER_HEADLESS=false
+HUMANIZER_PROFILE=safe
 ```
 
-### search_config.json
+Параметры поиска и текст сопроводительного — в `parser/settings.py` (`SEARCH_PARAMS`, `DEFAULT_COVER_LETTER`).
 
-Настройки поиска: ключевые слова, фильтры, параметры URL.
+Диапазоны пауз — в `parser/browser/humanizer.py` (`DELAY_RANGES`).
 
-## 🏗 Архитектура проекта
+При `--use-cookies` логин/пароль не обязательны, если cookies уже сохранены в PostgreSQL.
+
+## Архитектура
 
 ```
 1hh_auto/
-├── main.py                  # Точка входа (18 строк!)
-├── orchestrator.py          # Оркестратор сценариев
-├── actions/                 # Действия
-│   ├── auth.py              # Авторизация
-│   ├── search.py            # Поиск вакансий
-│   ├── vacancy_collector.py # Сбор вакансий
-│   └── response_action.py   # Автоматические отклики
-├── core/                    # Базовая логика
-│   ├── browser.py           # Playwright менеджер
-│   ├── redis_client.py      # Redis клиент
-│   └── dialog_handler.py    # Обработка диалогов
-├── config/                  # Конфигурация
-│   └── settings.py          # ConfigManager
-├── schemas/                 # Pydantic модели
-├── utils/                   # Утилиты
-└── data/                    # Сохранённые данные
+├── main.py                      # Точка входа, CLI
+├── parser/
+│   ├── settings.py              # .env, URL поиска, DEFAULT_COVER_LETTER
+│   ├── database.py              # PostgreSQL
+│   ├── dto.py                   # Vacancy dataclass
+│   ├── logger.py
+│   ├── errors.py
+│   ├── browser/
+│   │   ├── browser.py           # Playwright + HAR
+│   │   ├── humanizer.py         # Паузы, human-like действия, save_page
+│   │   ├── captcha.py
+│   │   ├── selectors.py         # Page Object Model
+│   │   └── application.py       # ApplicationDialogs после «Откликнуться»
+│   └── steps/
+│       ├── runner.py            # Runner — setup, registry, cleanup
+│       ├── context.py           # RunOptions, RunContext
+│       ├── base.py              # Step
+│       ├── step_auth.py
+│       ├── step_goto_search_page.py
+│       ├── step_vacancy_collection.py
+│       ├── step_application.py
+│       └── step_summing_up.py
+├── logs/                        # runtime: pages/, har/ (содержимое не в git)
+└── admin/                       # Django Unfold admin
 ```
 
-## 📊 Данные
+### Прогон
 
-### Сохранение
+```
+Runner.setup → Auth → GotoSearchPage → VacancyCollection → [Application если --click] → SummingUp
+```
 
-- **Redis**: данные вакансий (TTL: 1 час)
-- **JSON**: `data/vacancies.json`
+Новый шаг — класс `Step` + одна строка в `Runner._build_steps()`.
 
-### Redis ключи
+### PageHumanizer
 
-- `vacancies:ids` - множество всех ID вакансий
-- `vacancy:{id}` - данные конкретной вакансии
-- `error:{id}` - ошибки откликов
+- `wait(DelayType, page)` — пауза по типу из `DELAY_RANGES`
+- `human_click`, `human_fill` — действия с паузами
+- `navigate` — goto / back / click + сохранение HTML
+- профили `fast` (×0.5), `normal` (×1.0), `safe` (×1.5)
 
-## 🛠 Утилиты
+## Обработка экранов после «Откликнуться»
 
-### Очистка Redis
+Логика в `parser/browser/application.py` (`ApplicationDialogs`, `ApplicationScreen`).
+
+| Экран | Поведение |
+|-------|-----------|
+| `COUNTRY_CONFIRMATION` | Подтвердить страну → рекурсивно следующий экран |
+| `COVER_LETTER_DIALOG` | Заполнить сопроводительное в popup |
+| `COVER_LETTER_PAGE` | Заполнить сопроводительное на странице |
+| `QUESTIONS_PAGE` | Пропуск (нужен ручной ответ) |
+| `SIMPLE_RESPONSE` | Проверка успеха: текст «Вы откликнулись» / «Отклик отправлен» или скрыта кнопка отклика |
+
+Приоритет определения: страна → popup с письмом → вопросы → страница с письмом → простой отклик.
+
+## Данные
+
+| Что | Где |
+|-----|-----|
+| HTML страниц | `logs/pages/{timestamp}_{name}.html` |
+| HAR сессии | `logs/har/session_{timestamp}.har` |
+| Вакансии, cookies, stats | PostgreSQL |
+
+### Django admin
+
+Admin читает те же таблицы PostgreSQL, что и парсер. Нужен `.env` в корне проекта (или те же переменные `POSTGRES_*` в окружении), что использует `parser/settings.py`.
 
 ```bash
-python clear_redis.py
+cd admin && python manage.py runserver
 ```
 
-## ⚠️ Важно
+## Важно
 
 - Используйте на свой риск
 - Соблюдайте правила hh.ru
 - Проверяйте результаты парсинга перед запуском откликов
 - Не запускайте слишком часто
-
-## 📝 Статус
-
-✅ Сценарий 1: Полный цикл парсинга - **ГОТОВ**
-✅ Сценарий 2: Автоматические отклики - **ГОТОВ**
