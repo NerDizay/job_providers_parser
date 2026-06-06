@@ -11,11 +11,15 @@ from parser.browser import (
     is_captcha_present,
     resolve_captcha_if_present,
 )
+from parser.browser.vacancy_page import extract_full_description, needs_full_description
+from parser.errors import NavigationError
 from parser.logger import Logger, LogLevel, LogWhen, log
 from parser.dto import Vacancy
 from parser.errors import RunError
+from parser.search import search_page_url
 from parser.settings import vacancy_url
 from parser.steps.base import Step
+from parser.steps.context import DescriptionCollectionStrategy
 
 
 class VacancyCollectionStep(Step):
@@ -56,7 +60,8 @@ class VacancyCollectionStep(Step):
     @log(
         LogLevel.SUCCESS,
         lambda self, page, **_: (
-            f"Собрано: {self.ctx.collected_count} из {self.ctx.vacancies_count}"
+            f"Собрано: {self.ctx.collected_count} из {self.ctx.vacancies_count} "
+            f"({self.ctx.new_count} новых)"
             if self.ctx.collected_count
             else None
         ),
@@ -75,22 +80,26 @@ class VacancyCollectionStep(Step):
         )
         Logger.info(
             f"Парсинг {pages_to_parse} стр. из {total_count:,} вакансий "
-            f"(MAX_PAGES={self.ctx.options.max_pages})"
+            f"(MAX_PAGES={self.ctx.options.max_pages}, "
+            f"описание={self.ctx.options.description_collection.value})"
         )
 
         await self.ctx.page_humanizer.save_page(page, "search_page_1")
 
-        vacancies, captcha_detected = await self._parse_vacancies_pages(page, total_count)
+        vacancies, processed_count, captcha_detected = await self._parse_vacancies_pages(
+            page, total_count
+        )
 
         stats = {
             "total_found": total_count,
-            "collected": len(vacancies),
+            "collected": processed_count,
             "pages_parsed": pages_to_parse,
         }
         await self.ctx.db.save_collection_stats(stats)
 
         self.ctx.vacancies_count = total_count
-        self.ctx.collected_count = len(vacancies)
+        self.ctx.collected_count = processed_count
+        self.ctx.new_count = len(vacancies)
         self.ctx.vacancy_ids = [v.id for v in vacancies]
 
         return captcha_detected
@@ -117,34 +126,43 @@ class VacancyCollectionStep(Step):
 
     async def _parse_vacancies_pages(
         self, page: Page, total_count: int
-    ) -> tuple[List[Vacancy], bool]:
+    ) -> tuple[List[Vacancy], int, bool]:
         vacancies: List[Vacancy] = []
+        processed_ids: set[str] = set()
         pages_to_parse = min(
             self.ctx.options.max_pages,
             (total_count + self.VACANCIES_PER_PAGE - 1) // self.VACANCIES_PER_PAGE,
         )
 
         for page_num in range(1, pages_to_parse + 1):
-            vacancies_on_page = await self._parse_vacancy_list(page)
+            vacancies_on_page, cards_on_page, page_ids, captcha_on_page = (
+                await self._parse_vacancy_list(page)
+            )
             vacancies.extend(vacancies_on_page)
+            processed_ids.update(page_ids)
 
             percentage = page_num / pages_to_parse * 100 if pages_to_parse > 0 else 0
             Logger.info(
                 f"Стр. {page_num}/{pages_to_parse} ({percentage:.0f}%): "
-                f"+{len(vacancies_on_page)}, всего {len(vacancies)}"
+                f"{cards_on_page} на стр., +{len(vacancies_on_page)} новых, "
+                f"всего {len(processed_ids)} обработано"
             )
 
-            if await is_captcha_present(page):
+            if captcha_on_page or await is_captcha_present(page):
                 Logger.warning("Капча обнаружена во время парсинга")
-                return vacancies, True
+                return vacancies, len(processed_ids), True
 
             if page_num < pages_to_parse:
                 await self._go_to_next_page(page, page_num)
 
-        return vacancies, False
+        return vacancies, len(processed_ids), False
 
-    async def _parse_vacancy_list(self, page: Page) -> List[Vacancy]:
+    async def _parse_vacancy_list(
+        self, page: Page
+    ) -> tuple[List[Vacancy], int, set[str], bool]:
         vacancies: List[Vacancy] = []
+        processed_ids: set[str] = set()
+        pending: List[tuple[Vacancy, bool]] = []
         vacancy_cards = await page.locator(SearchPageSelectors.VACANCY_CARD).all()
 
         for card in vacancy_cards:
@@ -162,26 +180,100 @@ class VacancyCollectionStep(Step):
                 continue
 
             vacancy_id = match.group(1)
-            if await self.ctx.db.vacancy_exists(vacancy_id):
-                continue
+            already_exists = await self.ctx.db.vacancy_exists(vacancy_id)
 
             title = await self._safe_get_text(card, SearchPageSelectors.VACANCY_TITLE)
             company = await self._extract_company(card)
             salary = await self._extract_salary(card)
+            snippet = await self._extract_snippet(card)
 
-            vacancy = Vacancy(
-                id=vacancy_id,
-                title=title,
-                company=company,
-                salary=salary,
-                description="",
-                url=vacancy_url(vacancy_id),
+            pending.append(
+                (
+                    Vacancy(
+                        id=vacancy_id,
+                        title=title,
+                        company=company,
+                        salary=salary,
+                        description=snippet,
+                        url=vacancy_url(vacancy_id),
+                    ),
+                    already_exists,
+                )
             )
 
-            vacancies.append(vacancy)
-            await self.ctx.db.save_vacancy(vacancy)
+        search_url = page.url
+        captcha_detected = False
 
-        return vacancies
+        for vacancy, already_exists in pending:
+            vacancy.description = await self._resolve_description(
+                page, vacancy, already_exists, search_url
+            )
+            await self.ctx.db.save_vacancy(vacancy)
+            processed_ids.add(vacancy.id)
+            if not already_exists:
+                vacancies.append(vacancy)
+
+            if await is_captcha_present(page):
+                captcha_detected = True
+                break
+
+        return vacancies, len(pending), processed_ids, captcha_detected
+
+    async def _resolve_description(
+        self,
+        page: Page,
+        vacancy: Vacancy,
+        already_exists: bool,
+        search_url: str,
+    ) -> str:
+        snippet = vacancy.description
+
+        if self.ctx.options.description_collection == DescriptionCollectionStrategy.SNIPPET:
+            return snippet
+
+        if already_exists:
+            existing = await self.ctx.db.get_vacancy(vacancy.id)
+            if existing and not needs_full_description(existing.description):
+                return existing.description
+
+        if not needs_full_description(snippet):
+            return snippet
+
+        full_description = await self._fetch_full_description(
+            page, vacancy.id, search_url
+        )
+        return full_description or snippet
+
+    async def _fetch_full_description(
+        self, page: Page, vacancy_id: str, return_url: str
+    ) -> str:
+        try:
+            await self.ctx.page_humanizer.navigate(
+                page,
+                url=vacancy_url(vacancy_id),
+                save_name=f"vacancy_{vacancy_id}",
+                delay=DelayType.PAGE_LOAD,
+            )
+        except NavigationError:
+            Logger.warning(f"Не удалось открыть вакансию {vacancy_id}")
+            return ""
+
+        if await is_captcha_present(page):
+            return ""
+
+        description = await extract_full_description(page, self.ctx.page_humanizer)
+
+        try:
+            await self.ctx.page_humanizer.navigate(
+                page,
+                url=return_url,
+                save_name="search_return",
+                delay=DelayType.SHORT_PAUSE,
+            )
+        except NavigationError:
+            Logger.warning("Не удалось вернуться на страницу поиска")
+
+        return description
 
     async def _extract_company(self, card) -> str:
         for selector in (
@@ -194,39 +286,62 @@ class VacancyCollectionStep(Step):
         return ""
 
     async def _extract_salary(self, card) -> str:
-        salary = await self._safe_get_text(card, SearchPageSelectors.VACANCY_SALARY)
-        if salary:
-            return salary.strip()
+        for selector in (
+            SearchPageSelectors.VACANCY_SALARY,
+            SearchPageSelectors.VACANCY_SALARY_LEGACY,
+        ):
+            salary = self._normalize_text(await self._safe_get_text(card, selector))
+            if self._looks_like_salary(salary):
+                return salary
 
-        full_text = await card.text_content()
+        labels = card.locator('[class*="compensation-labels"] span')
+        for index in range(await labels.count()):
+            salary = self._normalize_text(
+                (await labels.nth(index).text_content()) or ""
+            )
+            if self._looks_like_salary(salary):
+                return salary
+
+        full_text = self._normalize_text(await card.text_content() or "")
         salary_match = re.search(
-            r"(от [\d ]+ руб\.|до [\d ]+ руб\.|[\d ]+ – [\d ]+ руб\.)",
-            full_text or "",
+            r"(?:от |до )?[\d\s\u00a0\u2009]+(?:[–-][\d\s\u00a0\u2009]+)?\s*(?:₽|руб\.)",
+            full_text,
         )
-        return salary_match.group(1) if salary_match else ""
+        return salary_match.group(0) if salary_match else ""
+
+    async def _extract_snippet(self, card) -> str:
+        parts: List[str] = []
+        for selector in (
+            SearchPageSelectors.VACANCY_SNIPPET_RESPONSIBILITY,
+            SearchPageSelectors.VACANCY_SNIPPET_REQUIREMENT,
+        ):
+            text = self._normalize_text(await self._safe_get_text(card, selector))
+            if text:
+                parts.append(text)
+        return "\n\n".join(parts)
+
+    @staticmethod
+    def _looks_like_salary(text: str) -> bool:
+        if not text:
+            return False
+        lowered = text.lower()
+        return "₽" in text or "руб" in lowered
+
+    @staticmethod
+    def _normalize_text(text: str) -> str:
+        return " ".join(text.split()).strip()
 
     async def _go_to_next_page(self, page: Page, current_page: int) -> None:
-        next_page = current_page + 1
+        # hh.ru: page=0 — первая страница; после current_page (1-based) идём на page=current_page
+        url_page = current_page
+        next_url = search_page_url(page.url, url_page)
 
-        next_button = page.locator(
-            f'{SearchPageSelectors.PAGE_BUTTON}[href*="{SearchPageSelectors.PAGE_BUTTON_HREF_PATTERN.format(page=next_page)}"]'
+        await self.ctx.page_humanizer.navigate(
+            page,
+            url=next_url,
+            save_name=f"search_page_{current_page + 1}",
+            delay=DelayType.BETWEEN_PAGES,
         )
-
-        if await next_button.count() == 0:
-            next_button = page.locator(
-                f'{SearchPageSelectors.PAGE_BUTTON}[href*="{SearchPageSelectors.PAGE_BUTTON_HREF_PATTERN_START.format(page=next_page)}"]'
-            )
-
-        if await next_button.count() > 0:
-            await self.ctx.page_humanizer.navigate(
-                page,
-                click=next_button.first,
-                save_name=f"search_page_{next_page}",
-                delay=DelayType.BETWEEN_PAGES,
-                click_pause_after=DelayType.SHORT_PAUSE,
-            )
-        else:
-            Logger.warning(f"Кнопка страницы {next_page} не найдена")
 
     async def _safe_get_text(self, card, selector: str) -> str:
         element = card.locator(selector)

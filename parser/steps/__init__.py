@@ -2,7 +2,7 @@
 
 from parser.steps.step_auth import AuthStep
 from parser.steps.base import Step
-from parser.steps.context import RunContext, RunOptions, ApplicationErrorStrategy
+from parser.steps.context import RunContext, RunOptions, ApplicationErrorStrategy, DescriptionCollectionStrategy, ApplicationMode
 from parser.steps.step_goto_search_page import GotoSearchPageStep
 from parser.steps.step_application import ApplicationForPositionStep
 from parser.steps.runner import Runner
@@ -14,6 +14,8 @@ __all__ = [
     "RunOptions",
     "RunContext",
     "ApplicationErrorStrategy",
+    "ApplicationMode",
+    "DescriptionCollectionStrategy",
     "Step",
     "AuthStep",
     "GotoSearchPageStep",

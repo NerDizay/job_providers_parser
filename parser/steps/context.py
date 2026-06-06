@@ -17,6 +17,20 @@ class ApplicationErrorStrategy(str, Enum):
     CONTINUE = "continue"
 
 
+class DescriptionCollectionStrategy(str, Enum):
+    """Как собирать описание вакансии при парсинге выдачи."""
+
+    SNIPPET = "snippet"
+    FULL = "full"
+
+
+class ApplicationMode(str, Enum):
+    """Как отправлять отклики при --click."""
+
+    HTTP = "http"
+    BROWSER = "browser"
+
+
 @dataclass
 class RunOptions:
     """Параметры запуска из main.py и .env"""
@@ -27,7 +41,9 @@ class RunOptions:
 
     use_cookies: bool = False
     do_clicks: bool = False
-    application_error_strategy: ApplicationErrorStrategy = ApplicationErrorStrategy.FAIL_FAST
+    application_mode: ApplicationMode = ApplicationMode.HTTP
+    application_error_strategy: ApplicationErrorStrategy = ApplicationErrorStrategy.CONTINUE
+    description_collection: DescriptionCollectionStrategy = DescriptionCollectionStrategy.SNIPPET
     quiet: bool = False
 
 
@@ -41,12 +57,15 @@ class RunContext:
     db: Database
     page_humanizer: PageHumanizer
 
+    search_url: str = ""
     vacancy_ids: List[str] = field(default_factory=list)
     vacancies_count: int = 0
     collected_count: int = 0
+    new_count: int = 0
 
     applications_total: int = 0
     applications_ok: int = 0
     applications_failed: int = 0
+    applications_skipped: int = 0
 
     run_errors: List[str] = field(default_factory=list)

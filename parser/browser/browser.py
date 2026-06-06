@@ -42,19 +42,23 @@ class Browser:
         when=LogWhen.ERROR,
     )
     async def start(cls, *, headless: bool, logs_dir: Path) -> "Browser":
+        from parser.settings import RECORD_HAR
+
         try:
             playwright = await async_playwright().start()
             browser = await playwright.chromium.launch(headless=headless)
         except (OSError, RuntimeError) as e:
             raise BrowserError(f"Не удалось запустить браузер: {e}")
 
-        har_path = cls.get_har_path(logs_dir)
-
-        page = await browser.new_page(
-            record_har_path=str(har_path),
-            record_har_mode="minimal",
-        )
-        Logger.debug(f"Запись HAR: {har_path}")
+        if RECORD_HAR:
+            har_path = cls.get_har_path(logs_dir)
+            page = await browser.new_page(
+                record_har_path=str(har_path),
+                record_har_mode="minimal",
+            )
+            Logger.debug(f"Запись HAR: {har_path}")
+        else:
+            page = await browser.new_page()
 
         return cls(playwright, browser, page)
 
@@ -65,6 +69,17 @@ class Browser:
         return cast(list[dict[str, Any]], await self.page.context.cookies())
 
     async def close(self) -> None:
-        await self.page.context.close()
-        await self.browser.close()
-        await self.playwright.stop()
+        try:
+            await self.page.context.close()
+        except Exception as exc:
+            Logger.warning(f"Не удалось закрыть контекст браузера: {exc}")
+
+        try:
+            await self.browser.close()
+        except Exception as exc:
+            Logger.warning(f"Не удалось закрыть браузер: {exc}")
+
+        try:
+            await self.playwright.stop()
+        except Exception as exc:
+            Logger.warning(f"Не удалось остановить Playwright: {exc}")

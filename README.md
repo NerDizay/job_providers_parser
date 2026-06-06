@@ -88,7 +88,7 @@ BROWSER_HEADLESS=false
 HUMANIZER_PROFILE=safe
 ```
 
-Параметры поиска и текст сопроводительного — в `parser/settings.py` (`SEARCH_PARAMS`, `DEFAULT_COVER_LETTER`).
+Параметры поиска и сопроводительное письмо — в админке (**HH.ru → Настройки поиска**).
 
 Диапазоны пауз — в `parser/browser/humanizer.py` (`DELAY_RANGES`).
 
@@ -100,7 +100,7 @@ HUMANIZER_PROFILE=safe
 1hh_auto/
 ├── main.py                      # Точка входа, CLI
 ├── parser/
-│   ├── settings.py              # .env, URL поиска, DEFAULT_COVER_LETTER
+│   ├── settings.py              # .env, URL поиска
 │   ├── database.py              # PostgreSQL
 │   ├── dto.py                   # Vacancy dataclass
 │   ├── logger.py
@@ -163,7 +163,7 @@ Runner.setup → Auth → GotoSearchPage → VacancyCollection → [Application 
 
 ### Django admin
 
-Admin и парсер используют одну PostgreSQL. Таблицы данных (`vacancies`, `cookies`, `collection_stats`) создаются миграциями приложения `hhdata`.
+Admin и парсер используют одну PostgreSQL. Таблицы данных создаются миграциями приложения `hhdata` (включая singleton-запись **Настройки поиска**).
 
 **Первый запуск** — из корня проекта, с активированным venv:
 
@@ -183,6 +183,8 @@ python manage.py migrate hhdata --fake-initial
 После этого откройте http://127.0.0.1:8000/admin/ и войдите под созданным суперпользователем.
 
 Нужен `.env` в корне проекта — Django admin читает оттуда `POSTGRES_*` (как и парсер).
+
+**Отклик из админки:** в списке вакансий выберите одну или несколько → действие «Откликнуться». Откроется браузер (не headless), cookies берутся из PostgreSQL. Вакансии с `responded=responded` пропускаются. Перед первым откликом нужны валидные cookies (авторизация через `python main.py`).
 
 ## Важно
 

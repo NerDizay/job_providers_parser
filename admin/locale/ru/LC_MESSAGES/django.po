@@ -1,0 +1,112 @@
+msgid ""
+msgstr ""
+"Language: ru\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+
+msgid "Filters"
+msgstr "Фильтры"
+
+msgid "Apply Filters"
+msgstr "Применить фильтры"
+
+msgid "Clear all filters"
+msgstr "Сбросить все фильтры"
+
+msgid "Reset filters"
+msgstr "Сбросить фильтры"
+
+msgid "Show counts"
+msgstr "Показать количество"
+
+msgid "Hide counts"
+msgstr "Скрыть количество"
+
+msgid "All"
+msgstr "Все"
+
+msgid "Search"
+msgstr "Поиск"
+
+msgid "Actions"
+msgstr "Действия"
+
+msgid "Select action"
+msgstr "Выберите действие"
+
+msgid "Go"
+msgstr "Выполнить"
+
+msgid "Delete selected %(verbose_name_plural)s"
+msgstr "Удалить выбранные %(verbose_name_plural)s"
+
+msgid "Save"
+msgstr "Сохранить"
+
+msgid "Delete"
+msgstr "Удалить"
+
+msgid "Add"
+msgstr "Добавить"
+
+msgid "Change"
+msgstr "Изменить"
+
+msgid "View"
+msgstr "Просмотр"
+
+msgid "Log out"
+msgstr "Выйти"
+
+msgid "View site"
+msgstr "Открыть сайт"
+
+msgid "Home"
+msgstr "Главная"
+
+msgid "Type to search"
+msgstr "Введите запрос"
+
+msgid "No results found"
+msgstr "Ничего не найдено"
+
+msgid "Select all rows"
+msgstr "Выбрать все строки"
+
+msgid "Submit"
+msgstr "Отправить"
+
+msgid "Cancel"
+msgstr "Отмена"
+
+msgid "Yes, I’m sure"
+msgstr "Да, удалить"
+
+msgid "No, take me back"
+msgstr "Нет, вернуться"
+
+msgid "This item will be deleted."
+msgstr "Запись будет удалена."
+
+msgid "More actions"
+msgstr "Ещё"
+
+msgid "Previous"
+msgstr "Назад"
+
+msgid "Next"
+msgstr "Вперёд"
+
+msgid "General"
+msgstr "Общее"
+
+msgid "System"
+msgstr "Система"
+
+msgid " By %(filter_title)s "
+msgstr " По %(filter_title)s "
+
+msgid "From"
+msgstr "С"
+
+msgid "To"
+msgstr "По"

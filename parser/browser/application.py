@@ -20,6 +20,13 @@ class ApplicationScreen(Enum):
     QUESTIONS_PAGE = "questions_page"
     SIMPLE_RESPONSE = "simple_response"
 
+    @property
+    def is_skippable(self) -> bool:
+        """Экраны без автоматизации — пропускаем вакансию и идём дальше."""
+        return self in {
+            ApplicationScreen.QUESTIONS_PAGE,
+        }
+
 
 class ApplicationDialogs:
     """Определяет и обрабатывает экран после клика «Откликнуться»."""

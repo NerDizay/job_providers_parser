@@ -4,6 +4,7 @@ import json
 from enum import Enum
 from typing import Final
 
+from parser.cookies import load_cookies_from_db
 from parser.errors import RunError
 from parser.logger import LogLevel, LogWhen, log
 from parser.browser import DelayType, LoginPageSelectors
@@ -28,22 +29,14 @@ class AuthStep(Step):
         await self._execute(use_cookies=self.ctx.options.use_cookies)
 
     async def _execute(self, use_cookies: bool = False) -> None:
-        if use_cookies and await self._has_cookies():
+        if use_cookies:
             await self._load_cookies()
             return
         await self._authenticate()
 
-    async def _has_cookies(self) -> bool:
-        cookies_data = await self.ctx.db.get_cookies()
-        return bool(cookies_data)
-
     @log(LogLevel.INFO, "Загружены cookies, авторизация пропущена", when=LogWhen.AFTER)
     async def _load_cookies(self) -> None:
-        cookies_data = await self.ctx.db.get_cookies()
-        if not cookies_data:
-            raise RunError("Cookies не найдены в PostgreSQL")
-
-        cookies = json.loads(cookies_data)
+        cookies = await load_cookies_from_db(self.ctx.db)
         await self.ctx.browser.add_cookies(cookies)
 
     @log(LogLevel.SUCCESS, "Cookies сохранены в PostgreSQL", when=LogWhen.AFTER)

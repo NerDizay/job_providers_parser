@@ -1,10 +1,11 @@
 """Оркестратор прогона парсера hh.ru"""
 
 import asyncio
+import signal
 from datetime import datetime, timezone
 from typing import Type
 
-from parser.errors import RunError
+from parser.errors import BrowserClosedError, RunError
 from parser.run_report import write_last_run
 from parser.settings import LOGS_DIR, ensure_logs_dir
 from parser.browser import Browser, PageHumanizer
@@ -26,6 +27,8 @@ STEP_LABELS: dict[Type[Step], str] = {
     SummingUpStep: "Итог",
 }
 
+INTERRUPTED_MESSAGE = "Прервано пользователем (Ctrl+C)"
+
 
 class Runner:
     """Запуск парсера hh.ru: setup, шаги, cleanup."""
@@ -33,12 +36,15 @@ class Runner:
     def __init__(self, options: RunOptions) -> None:
         self.options = options
         self.ctx: RunContext | None = None
+        self._shutdown_requested = False
+        self._shutdown_handlers_registered = False
 
     async def run(self) -> None:
         ensure_logs_dir()
         log_path = Logger.configure(quiet=self.options.quiet, logs_dir=LOGS_DIR)
         started_at = datetime.now(timezone.utc)
         completed = False
+        interrupted = False
         fatal_error: str | None = None
 
         Logger.milestone("Запуск парсера hh.ru")
@@ -50,15 +56,21 @@ class Runner:
             fatal_error = str(exc)
             if self.ctx is not None:
                 self.ctx.run_errors.append(fatal_error)
-            Logger.error(fatal_error)
-            raise
+            if isinstance(exc, BrowserClosedError) or fatal_error == INTERRUPTED_MESSAGE:
+                interrupted = True
+                Logger.warning(fatal_error)
+            else:
+                Logger.error(fatal_error)
+                raise
         finally:
+            self._remove_shutdown_handlers()
             await self._cleanup()
+            status = "success" if completed else ("interrupted" if interrupted else "failed")
             write_last_run(
                 LOGS_DIR / "last_run.json",
                 started_at=started_at,
                 finished_at=datetime.now(timezone.utc),
-                status="success" if completed else "failed",
+                status=status,
                 log_file=log_path,
                 ctx=self.ctx,
                 fatal_error=fatal_error,
@@ -70,11 +82,47 @@ class Runner:
                 await asyncio.sleep(3)
             Logger.close()
 
+    def _register_shutdown_handlers(self) -> None:
+        if self._shutdown_handlers_registered:
+            return
+
+        loop = asyncio.get_running_loop()
+        try:
+            loop.add_signal_handler(signal.SIGINT, self._request_shutdown)
+            loop.add_signal_handler(signal.SIGTERM, self._request_shutdown)
+            self._shutdown_handlers_registered = True
+        except (NotImplementedError, RuntimeError):
+            pass
+
+    def _remove_shutdown_handlers(self) -> None:
+        if not self._shutdown_handlers_registered:
+            return
+
+        loop = asyncio.get_running_loop()
+        for sig in (signal.SIGINT, signal.SIGTERM):
+            try:
+                loop.remove_signal_handler(sig)
+            except (NotImplementedError, RuntimeError):
+                pass
+        self._shutdown_handlers_registered = False
+
+    def _request_shutdown(self) -> None:
+        if self._shutdown_requested:
+            Logger.warning("Повторное прерывание — принудительный выход")
+            raise KeyboardInterrupt
+        self._shutdown_requested = True
+        Logger.warning(f"{INTERRUPTED_MESSAGE} — завершение после текущего шага...")
+
     async def _run_steps(self) -> None:
+        self._register_shutdown_handlers()
         self.ctx = await self._setup()
 
         for step in self._build_steps():
+            if self._shutdown_requested:
+                raise RunError(INTERRUPTED_MESSAGE)
             await self._run_step(step)
+            if self._shutdown_requested:
+                raise RunError(INTERRUPTED_MESSAGE)
             await asyncio.sleep(0.5)
 
     @log(LogLevel.INFO, "Запуск браузера...")

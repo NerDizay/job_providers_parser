@@ -6,6 +6,8 @@ from typing import Any, Optional
 
 import asyncpg
 
+from parser.errors import RunError
+from parser.search import SearchConfig, build_search_config
 from parser.settings import (
     POSTGRES_DATABASE,
     POSTGRES_HOST,
@@ -88,9 +90,7 @@ class Database:
                     company = EXCLUDED.company,
                     description = EXCLUDED.description,
                     url = EXCLUDED.url,
-                    salary = EXCLUDED.salary,
-                    responded = EXCLUDED.responded,
-                    responded_at = EXCLUDED.responded_at
+                    salary = EXCLUDED.salary
                 """,
                 vacancy.id,
                 vacancy.title,
@@ -180,3 +180,26 @@ class Database:
                 "UPDATE cookies SET value = $1::jsonb WHERE id = 1",
                 value,
             )
+
+    async def get_search_config(self) -> SearchConfig:
+        pool = self._require_pool()
+        async with pool.acquire() as conn:
+            row = await conn.fetchrow(
+                """
+                SELECT text, excluded_text, salary, experience, search_fields, cover_letter
+                FROM search_config
+                WHERE id = 1
+                """
+            )
+        if row is None:
+            raise RunError(
+                "Настройки поиска не найдены — выполните migrate в admin/"
+            )
+        return build_search_config(
+            text=row["text"],
+            excluded_text=row["excluded_text"],
+            salary=row["salary"],
+            experience=row["experience"],
+            search_fields=row["search_fields"],
+            cover_letter=row["cover_letter"],
+        )

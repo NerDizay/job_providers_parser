@@ -84,3 +84,8 @@ def test_verify_simple_response_still_apply_button(dialogs: ApplicationDialogs) 
     page = _make_page({VacancyPageSelectors.RESPONSE_BUTTON: 1})
     result = asyncio.run(dialogs.handle_screen(page, ApplicationScreen.SIMPLE_RESPONSE))
     assert result is False
+
+
+def test_questions_page_is_skippable() -> None:
+    assert ApplicationScreen.QUESTIONS_PAGE.is_skippable is True
+    assert ApplicationScreen.SIMPLE_RESPONSE.is_skippable is False

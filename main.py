@@ -6,9 +6,23 @@ import sys
 import traceback
 
 from parser.errors import RunError
-from parser.settings import BROWSER_HEADLESS, HUMANIZER_PROFILE, LOG_VERBOSE, MAX_PAGES
+from parser.settings import (
+    APPLICATION_MODE,
+    BROWSER_HEADLESS,
+    DESCRIPTION_COLLECTION,
+    HUMANIZER_PROFILE,
+    LOG_VERBOSE,
+    MAX_PAGES,
+    USE_COOKIES,
+)
 from parser.browser import ProfileType
-from parser.steps import ApplicationErrorStrategy, Runner, RunOptions
+from parser.steps import (
+    ApplicationErrorStrategy,
+    ApplicationMode,
+    DescriptionCollectionStrategy,
+    Runner,
+    RunOptions,
+)
 from parser.logger import Logger
 
 
@@ -16,8 +30,9 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="HH.ru parser с автоматическими откликами")
     parser.add_argument(
         "--use-cookies",
-        action="store_true",
-        help="Использовать сохранённые cookies",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help="Использовать сохранённые cookies (переопределяет USE_COOKIES из .env)",
     )
     parser.add_argument(
         "--click",
@@ -44,14 +59,32 @@ def parse_args() -> argparse.Namespace:
         help="Профиль PageHumanizer (переопределяет HUMANIZER_PROFILE из .env)",
     )
     parser.add_argument(
+        "--fail-fast",
+        action="store_true",
+        help="Остановить отклики при первой ошибке (не пропуск)",
+    )
+    parser.add_argument(
         "--continue-on-error",
         action="store_true",
-        help="Продолжать отклики после ошибки на одной вакансии",
+        help="Продолжать отклики после ошибки (поведение по умолчанию)",
     )
     parser.add_argument(
         "--quiet",
         action="store_true",
         help="Меньше вывода в терминал (полный лог в logs/run_*.log)",
+    )
+    parser.add_argument(
+        "--description",
+        choices=[strategy.value for strategy in DescriptionCollectionStrategy],
+        default=None,
+        help="Описание вакансии: snippet (из выдачи) или full (со страницы вакансии)",
+    )
+    parser.add_argument(
+        "--application-mode",
+        choices=[mode.value for mode in ApplicationMode],
+        default=None,
+        help="Режим откликов при --click: http (быстро) или browser (Playwright). "
+        "По умолчанию APPLICATION_MODE из .env",
     )
     return parser.parse_args()
 
@@ -74,20 +107,37 @@ async def main() -> None:
     else:
         profile = HUMANIZER_PROFILE
 
-    if args.continue_on_error:
-        application_error_strategy = ApplicationErrorStrategy.CONTINUE
-    else:
+    if args.fail_fast:
         application_error_strategy = ApplicationErrorStrategy.FAIL_FAST
+    else:
+        application_error_strategy = ApplicationErrorStrategy.CONTINUE
 
     quiet = args.quiet or not LOG_VERBOSE
+
+    if args.description is not None:
+        description_collection = DescriptionCollectionStrategy(args.description)
+    else:
+        description_collection = DescriptionCollectionStrategy(DESCRIPTION_COLLECTION)
+
+    if args.use_cookies is not None:
+        use_cookies = args.use_cookies
+    else:
+        use_cookies = USE_COOKIES
+
+    if args.application_mode is not None:
+        application_mode = ApplicationMode(args.application_mode)
+    else:
+        application_mode = ApplicationMode(APPLICATION_MODE)
 
     options = RunOptions(
         max_pages=max_pages,
         headless=headless,
         profile=profile,
-        use_cookies=args.use_cookies,
+        use_cookies=use_cookies,
         do_clicks=args.click,
+        application_mode=application_mode,
         application_error_strategy=application_error_strategy,
+        description_collection=description_collection,
         quiet=quiet,
     )
     await Runner(options).run()
@@ -98,6 +148,9 @@ if __name__ == "__main__":
         asyncio.run(main())
     except RunError:
         sys.exit(1)
+    except KeyboardInterrupt:
+        Logger.warning("Прервано пользователем (Ctrl+C)")
+        sys.exit(130)
     except Exception as e:
         Logger.error(f"Критическая ошибка: {e}")
         traceback.print_exc()

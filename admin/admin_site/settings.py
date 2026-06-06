@@ -8,14 +8,14 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 ROOT_DIR = BASE_DIR.parent
 
 env = Env()
-env.read_env(ROOT_DIR / ".env")
+env.read_env(ROOT_DIR / ".env", override=True)
 
 SECRET_KEY = env.str("DJANGO_SECRET_KEY", "django-insecure-hh-admin-dev-key-change-in-production")
 DEBUG = env.bool("DJANGO_DEBUG", True)
 ALLOWED_HOSTS = ["localhost", "127.0.0.1"]
-
 INSTALLED_APPS = [
     "unfold",
+    "unfold.contrib.filters",
     "django.contrib.admin",
     "django.contrib.auth",
     "django.contrib.contenttypes",
@@ -40,7 +40,7 @@ ROOT_URLCONF = "admin_site.urls"
 TEMPLATES = [
     {
         "BACKEND": "django.template.backends.django.DjangoTemplates",
-        "DIRS": [],
+        "DIRS": [BASE_DIR / "templates"],
         "APP_DIRS": True,
         "OPTIONS": {
             "context_processors": [
@@ -67,10 +67,13 @@ DATABASES = {
 
 AUTH_PASSWORD_VALIDATORS = []
 
-LANGUAGE_CODE = "ru-ru"
-TIME_ZONE = "Europe/Moscow"
+LANGUAGE_CODE = "ru"
+TIME_ZONE = env.str("DJANGO_TIME_ZONE", "Europe/Moscow")
 USE_I18N = True
+USE_L10N = True
 USE_TZ = True
+
+LOCALE_PATHS = [BASE_DIR / "locale"]
 
 STATIC_URL = "static/"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"

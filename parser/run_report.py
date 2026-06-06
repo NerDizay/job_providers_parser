@@ -31,9 +31,11 @@ def write_last_run(
             {
                 "vacancies_count": ctx.vacancies_count,
                 "collected_count": ctx.collected_count,
+                "new_count": ctx.new_count,
                 "applications_total": ctx.applications_total,
                 "applications_ok": ctx.applications_ok,
                 "applications_failed": ctx.applications_failed,
+                "applications_skipped": ctx.applications_skipped,
                 "do_clicks": ctx.options.do_clicks,
                 "errors": ctx.run_errors,
             }

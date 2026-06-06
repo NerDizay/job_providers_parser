@@ -22,7 +22,10 @@ class SearchPageSelectors:
     VACANCY_TITLE = '[data-qa="serp-item__title"]'
     VACANCY_EMPLOYER = '[data-qa="vacancy-serp__vacancy-employer"]'
     VACANCY_EMPLOYER_TEXT = '[data-qa="vacancy-serp__vacancy-employer-text"]'
-    VACANCY_SALARY = '[data-qa="vacancy-serp__vacancy-compensation"]'
+    VACANCY_SALARY = '[class*="compensation-labels"] span.magritte-text_typography-label-1-regular'
+    VACANCY_SALARY_LEGACY = '[data-qa="vacancy-serp__vacancy-compensation"]'
+    VACANCY_SNIPPET_REQUIREMENT = '[data-qa="vacancy-serp__vacancy_snippet_requirement"]'
+    VACANCY_SNIPPET_RESPONSIBILITY = '[data-qa="vacancy-serp__vacancy_snippet_responsibility"]'
 
     PAGE_BUTTON = 'a[data-qa="pager-page"]'
     PAGE_BUTTON_HREF_PATTERN = '&page={page}&'
@@ -32,6 +35,7 @@ class SearchPageSelectors:
 class VacancyPageSelectors:
     """Селекторы страницы вакансии"""
 
+    DESCRIPTION = '[data-qa="vacancy-description"]'
     RESPONSE_BUTTON = 'a:has-text("Откликнуться"), button:has-text("Откликнуться")'
 
     RESPONSE_SUCCESS_INDICATORS = [

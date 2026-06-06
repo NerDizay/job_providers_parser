@@ -2,7 +2,6 @@
 
 from pathlib import Path
 from typing import Optional
-from urllib.parse import urlencode
 
 from environs import Env
 
@@ -10,7 +9,7 @@ from parser.browser import ProfileType
 
 env = Env()
 BASE_DIR = Path(__file__).parent.parent
-env.read_env(BASE_DIR / ".env")
+env.read_env(BASE_DIR / ".env", override=True)
 
 LOGS_DIR = BASE_DIR / "logs"
 
@@ -24,47 +23,24 @@ POSTGRES_USER = env.str("POSTGRES_USER", "postgres")
 POSTGRES_PASSWORD = env.str("POSTGRES_PASSWORD", "postgres")
 
 MAX_PAGES = env.int("MAX_PAGES", 1)
+USE_COOKIES = env.bool("USE_COOKIES", False)
 BROWSER_HEADLESS = env.bool("BROWSER_HEADLESS", False)
 LOG_VERBOSE = env.bool("LOG_VERBOSE", True)
+RECORD_HAR = env.bool("RECORD_HAR", False)
 HUMANIZER_PROFILE = ProfileType(env.str("HUMANIZER_PROFILE", ProfileType.SAFE.value))
+APPLICATION_MODE = env.str("APPLICATION_MODE", "http")
+APPLICATION_HTTP_DELAY = env.float("APPLICATION_HTTP_DELAY", 1.0)
+DESCRIPTION_COLLECTION = env.str("DESCRIPTION_COLLECTION", "snippet")
 
 HH_BASE_URL = "https://hh.ru"
 LOGIN_URL = f"{HH_BASE_URL}/account/login?role=applicant"
 SEARCH_URL = f"{HH_BASE_URL}/search/vacancy"
-
-SEARCH_PARAMS = {
-    "text": "Python",
-    "excluded_text": (
-        "Data Scientist,DevOps,Machine Learning,1С,BigData,Java,PHP,QA,"
-        "Golang,Go,C++,C/C++,Rust/C++,Тестировщик"
-    ),
-    "salary": "200000",
-    "ored_clusters": "true",
-    "experience": "between3And6",
-    "enable_snippets": "true",
-    "work_format": "REMOTE",
-    "hhtmFrom": "vacancy_search_list",
-    "hhtmFromLabel": "vacancy_search_line",
-    "page": "0",
-}
-
-SEARCH_FIELDS = ["name", "company_name", "description"]
-
-DEFAULT_COVER_LETTER = (
-    "Здравствуйте! Меня заинтересовала ваша вакансия. Буду рад обсудить детали."
-)
 
 
 def ensure_logs_dir() -> None:
     LOGS_DIR.mkdir(exist_ok=True)
     (LOGS_DIR / "pages").mkdir(exist_ok=True)
     (LOGS_DIR / "har").mkdir(exist_ok=True)
-
-
-def build_search_url() -> str:
-    query_params = list(SEARCH_PARAMS.items())
-    query_params.extend(("search_field", field) for field in SEARCH_FIELDS)
-    return f"{SEARCH_URL}?{urlencode(query_params, doseq=True)}"
 
 
 def vacancy_url(vacancy_id: str) -> str:

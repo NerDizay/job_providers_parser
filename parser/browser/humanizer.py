@@ -8,9 +8,10 @@ from enum import Enum
 from pathlib import Path
 from typing import Final, Optional, Union
 
-from playwright.async_api import Locator, Page, TimeoutError as PlaywrightTimeoutError
+from playwright.async_api import Error as PlaywrightError, Locator, Page, TimeoutError as PlaywrightTimeoutError
 
-from parser.errors import NavigationError
+from parser.browser.playwright_errors import is_browser_closed_error, raise_browser_closed
+from parser.errors import NavigationError, BrowserClosedError
 from parser.logger import LogLevel, LogWhen, log
 
 ClickTarget = Union[str, Locator]
@@ -85,10 +86,14 @@ class PageHumanizer:
     async def wait(self, delay_type: DelayType, page: Optional[Page] = None) -> None:
         delay_ms = self.get_delay(delay_type)
 
-        if page:
-            await page.wait_for_timeout(delay_ms)
-        else:
-            await asyncio.sleep(delay_ms / 1000.0)
+        try:
+            if page:
+                await page.wait_for_timeout(delay_ms)
+            else:
+                await asyncio.sleep(delay_ms / 1000.0)
+        except Exception as exc:
+            raise_browser_closed(exc)
+            raise
 
     async def human_click(
         self,
@@ -102,10 +107,14 @@ class PageHumanizer:
         if pause_before:
             await self.wait(DelayType.SHORT_PAUSE, page)
 
-        if isinstance(target, str):
-            await page.click(target)
-        else:
-            await target.click()
+        try:
+            if isinstance(target, str):
+                await page.click(target)
+            else:
+                await target.click()
+        except Exception as exc:
+            raise_browser_closed(exc)
+            raise
 
         if pause_after is not None:
             await self.wait(pause_after, page)
@@ -121,15 +130,19 @@ class PageHumanizer:
         """Заполнение поля с анти-детект паузами. focus_first=True для textarea."""
         await self.wait(DelayType.SHORT_PAUSE, page)
 
-        if focus_first:
-            locator = page.locator(target) if isinstance(target, str) else target
-            await locator.click()
-            await self.wait(DelayType.SHORT_PAUSE, page)
-            await locator.fill(value)
-        elif isinstance(target, str):
-            await page.fill(target, value)
-        else:
-            await target.fill(value)
+        try:
+            if focus_first:
+                locator = page.locator(target) if isinstance(target, str) else target
+                await locator.click()
+                await self.wait(DelayType.SHORT_PAUSE, page)
+                await locator.fill(value)
+            elif isinstance(target, str):
+                await page.fill(target, value)
+            else:
+                await target.fill(value)
+        except Exception as exc:
+            raise_browser_closed(exc)
+            raise
 
         await self.wait(DelayType.FORM_FILL, page)
 
@@ -152,8 +165,9 @@ class PageHumanizer:
         delay: DelayType = DelayType.PAGE_LOAD,
         click_pause_before: bool = True,
         click_pause_after: DelayType | None = DelayType.SHORT_PAUSE,
+        save_html: bool = True,
     ) -> None:
-        """Переходит на страницу через goto, go_back или клик и сохраняет HTML."""
+        """Переходит на страницу через goto, go_back или клик и опционально сохраняет HTML."""
         if sum((url is not None, click is not None, back)) != 1:
             raise ValueError("Укажите ровно один способ перехода: url, click или back=True")
 
@@ -170,10 +184,16 @@ class PageHumanizer:
                     pause_after=click_pause_after,
                 )
         except (PlaywrightTimeoutError, OSError) as e:
+            if is_browser_closed_error(e):
+                raise BrowserClosedError("Браузер закрыт пользователем") from e
             raise NavigationError(str(e)) from e
+        except PlaywrightError as e:
+            raise_browser_closed(e)
+            raise
 
         await self.wait(delay, page)
-        await self.save_page(page, save_name)
+        if save_html:
+            await self.save_page(page, save_name)
 
     @staticmethod
     def _sanitize_name(name: str) -> str:
@@ -190,6 +210,11 @@ class PageHumanizer:
         filename = f"{timestamp}_{self._sanitize_name(name)}.html"
         filepath = self.pages_dir / filename
 
-        html = await page.content()
+        try:
+            html = await page.content()
+        except Exception as exc:
+            raise_browser_closed(exc)
+            raise
+
         filepath.write_text(html, encoding="utf-8")
         return filepath
