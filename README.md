@@ -163,11 +163,20 @@ Runner.setup → Auth → GotoSearchPage → VacancyCollection → [Application 
 
 ### Django admin
 
-Admin читает те же таблицы PostgreSQL, что и парсер. Нужен `.env` в корне проекта (или те же переменные `POSTGRES_*` в окружении), что использует `parser/settings.py`.
+Admin читает те же таблицы PostgreSQL, что и парсер (`vacancies`, `cookies`, `collection_stats` — их создаёт парсер при первом запуске). Для входа в админку Django дополнительно нужны свои служебные таблицы (`auth`, `sessions` и т.д.).
+
+**Первый запуск** — из корня проекта, с активированным venv:
 
 ```bash
-cd admin && python manage.py runserver
+cd admin
+python manage.py migrate
+python manage.py createsuperuser
+python manage.py runserver
 ```
+
+После этого откройте http://127.0.0.1:8000/admin/ и войдите под созданным суперпользователем.
+
+Нужен `.env` в корне проекта (или те же переменные `POSTGRES_*` в окружении), что использует `parser/settings.py`. Параметры подключения к БД в `admin/admin_site/settings.py` должны совпадать с `.env`.
 
 ## Важно
 
