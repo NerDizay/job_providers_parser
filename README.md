@@ -31,9 +31,9 @@ cp .env.example .env
 # заполните HH_EMAIL, HH_PASSWORD и параметры PostgreSQL
 ```
 
-### 3. PostgreSQL
+### 3. PostgreSQL и миграции
 
-Таблицы `vacancies`, `cookies`, `collection_stats` создаются автоматически при первом запуске.
+Таблицы `vacancies`, `cookies`, `collection_stats` создаются Django-миграциями (см. раздел **Django admin**). Перед первым запуском парсера выполните `migrate` в `admin/`.
 
 ### 4. Запуск
 
@@ -163,7 +163,7 @@ Runner.setup → Auth → GotoSearchPage → VacancyCollection → [Application 
 
 ### Django admin
 
-Admin читает те же таблицы PostgreSQL, что и парсер (`vacancies`, `cookies`, `collection_stats` — их создаёт парсер при первом запуске). Для входа в админку Django дополнительно нужны свои служебные таблицы (`auth`, `sessions` и т.д.).
+Admin и парсер используют одну PostgreSQL. Таблицы данных (`vacancies`, `cookies`, `collection_stats`) создаются миграциями приложения `hhdata`.
 
 **Первый запуск** — из корня проекта, с активированным venv:
 
@@ -174,9 +174,15 @@ python manage.py createsuperuser
 python manage.py runserver
 ```
 
+Если таблицы уже были созданы вручную или старой версией парсера, один раз:
+
+```bash
+python manage.py migrate hhdata --fake-initial
+```
+
 После этого откройте http://127.0.0.1:8000/admin/ и войдите под созданным суперпользователем.
 
-Нужен `.env` в корне проекта (или те же переменные `POSTGRES_*` в окружении), что использует `parser/settings.py`. Параметры подключения к БД в `admin/admin_site/settings.py` должны совпадать с `.env`.
+Нужен `.env` в корне проекта — Django admin читает оттуда `POSTGRES_*` (как и парсер).
 
 ## Важно
 

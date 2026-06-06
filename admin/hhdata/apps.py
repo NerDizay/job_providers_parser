@@ -3,4 +3,4 @@ from django.apps import AppConfig
 class HhdataConfig(AppConfig):
     default_auto_field = "django.db.models.BigAutoField"
     name = "hhdata"
-    verbose_name = "HH Data"
+    verbose_name = "HH.ru"

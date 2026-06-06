@@ -53,7 +53,6 @@ class Database:
             min_size=1,
             max_size=5,
         )
-        await self._ensure_schema()
 
     async def close(self) -> None:
         if self.pool:
@@ -64,48 +63,6 @@ class Database:
         if self.pool is None:
             raise RuntimeError("PostgreSQL pool is not connected")
         return self.pool
-
-    async def _ensure_schema(self) -> None:
-        pool = self._require_pool()
-        async with pool.acquire() as conn:
-            await conn.execute("""
-                CREATE TABLE IF NOT EXISTS vacancies (
-                    id VARCHAR(32) PRIMARY KEY,
-                    title TEXT NOT NULL,
-                    company TEXT NOT NULL DEFAULT '',
-                    description TEXT NOT NULL DEFAULT '',
-                    url TEXT,
-                    salary TEXT,
-                    responded VARCHAR(32),
-                    responded_at TIMESTAMPTZ,
-                    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-                )
-            """)
-            await conn.execute("""
-                CREATE TABLE IF NOT EXISTS cookies (
-                    id INTEGER PRIMARY KEY DEFAULT 1,
-                    value JSONB NOT NULL DEFAULT '[]'::jsonb,
-                    CONSTRAINT single_cookies_row CHECK (id = 1)
-                )
-            """)
-            await conn.execute("""
-                INSERT INTO cookies (id) VALUES (1)
-                ON CONFLICT (id) DO NOTHING
-            """)
-            await conn.execute("""
-                CREATE TABLE IF NOT EXISTS collection_stats (
-                    id INTEGER PRIMARY KEY DEFAULT 1,
-                    total_found INTEGER NOT NULL DEFAULT 0,
-                    collected INTEGER NOT NULL DEFAULT 0,
-                    pages_parsed INTEGER NOT NULL DEFAULT 0,
-                    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-                    CONSTRAINT single_stats_row CHECK (id = 1)
-                )
-            """)
-            await conn.execute("""
-                INSERT INTO collection_stats (id) VALUES (1)
-                ON CONFLICT (id) DO NOTHING
-            """)
 
     async def vacancy_exists(self, vacancy_id: str) -> bool:
         pool = self._require_pool()

@@ -2,10 +2,16 @@
 
 from pathlib import Path
 
-BASE_DIR = Path(__file__).resolve().parent.parent
+from environs import Env
 
-SECRET_KEY = "django-insecure-hh-admin-dev-key-change-in-production"
-DEBUG = True
+BASE_DIR = Path(__file__).resolve().parent.parent
+ROOT_DIR = BASE_DIR.parent
+
+env = Env()
+env.read_env(ROOT_DIR / ".env")
+
+SECRET_KEY = env.str("DJANGO_SECRET_KEY", "django-insecure-hh-admin-dev-key-change-in-production")
+DEBUG = env.bool("DJANGO_DEBUG", True)
 ALLOWED_HOSTS = ["localhost", "127.0.0.1"]
 
 INSTALLED_APPS = [
@@ -51,11 +57,11 @@ WSGI_APPLICATION = "admin_site.wsgi.application"
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.postgresql",
-        "NAME": "postgres",
-        "USER": "postgres",
-        "PASSWORD": "postgres",
-        "HOST": "localhost",
-        "PORT": "5432",
+        "NAME": env.str("POSTGRES_DATABASE", "postgres"),
+        "USER": env.str("POSTGRES_USER", "postgres"),
+        "PASSWORD": env.str("POSTGRES_PASSWORD", "postgres"),
+        "HOST": env.str("POSTGRES_HOST", "localhost"),
+        "PORT": env.str("POSTGRES_PORT", "5432"),
     }
 }
 
@@ -70,6 +76,6 @@ STATIC_URL = "static/"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 UNFOLD = {
-    "SITE_TITLE": "HH Auto Admin",
-    "SITE_HEADER": "HH Auto Admin",
+    "SITE_TITLE": "HH Auto — админка",
+    "SITE_HEADER": "HH Auto — админка",
 }
