@@ -7,6 +7,7 @@ from typing import List, Optional
 from playwright.async_api import Page
 
 from parser.browser import Browser, PageHumanizer, ProfileType
+from parser.collection_mode import CollectionMode
 from parser.database import Database
 
 
@@ -44,6 +45,7 @@ class RunOptions:
     application_mode: ApplicationMode = ApplicationMode.HTTP
     application_error_strategy: ApplicationErrorStrategy = ApplicationErrorStrategy.CONTINUE
     description_collection: DescriptionCollectionStrategy = DescriptionCollectionStrategy.SNIPPET
+    collection_mode: CollectionMode = CollectionMode.SEARCH
     quiet: bool = False
 
 

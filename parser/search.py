@@ -142,6 +142,21 @@ def build_search_url(config: SearchConfig, *, search_url: str = SEARCH_URL) -> s
     return f"{search_url}?{urlencode(query_params, doseq=True)}"
 
 
+def build_resume_recommendations_url(
+    resume_hash: str,
+    *,
+    search_url: str = SEARCH_URL,
+) -> str:
+    """URL подборки вакансий под резюме (hh.ru: resume + from=resumelist)."""
+    query = urlencode(
+        {
+            "resume": resume_hash,
+            "from": "resumelist",
+        }
+    )
+    return f"{search_url}?{query}"
+
+
 def search_page_url(url: str, page: int) -> str:
     """URL страницы выдачи с 0-based индексом page (hh.ru: 0 — первая страница)."""
     parsed = urlparse(url)

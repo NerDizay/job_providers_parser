@@ -6,6 +6,7 @@ from parser.search import (
     DEFAULT_COVER_LETTER,
     Experience,
     SearchConfig,
+    build_resume_recommendations_url,
     build_search_url,
     parse_experience,
 )
@@ -22,6 +23,18 @@ def _sample_config(**overrides) -> SearchConfig:
     }
     defaults.update(overrides)
     return SearchConfig(**defaults)
+
+
+def test_build_resume_recommendations_url() -> None:
+    url = build_resume_recommendations_url(
+        "02b3499eff0c2c1dda0039ed1f6d4c66423834",
+        search_url="https://novosibirsk.hh.ru/search/vacancy",
+    )
+
+    assert url.startswith("https://novosibirsk.hh.ru/search/vacancy?")
+    assert "resume=02b3499eff0c2c1dda0039ed1f6d4c66423834" in url
+    assert "from=resumelist" in url
+    assert "text=" not in url
 
 
 def test_build_search_url_basic() -> None:

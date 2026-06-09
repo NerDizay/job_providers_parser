@@ -1,0 +1,58 @@
+{% extends "admin/change_list.html" %}
+{% load i18n %}
+
+{% block search %}{% endblock %}
+{% block filters %}{% endblock %}
+{% block date_hierarchy %}{% endblock %}
+{% block pagination %}{% endblock %}
+
+{% block result_list %}
+{% with cell="collection-stats-cell align-middle flex border-t border-base-200 font-normal gap-4 items-center min-w-0 overflow-hidden px-4 py-3 text-left before:flex before:capitalize before:content-[attr(data-label)] before:items-center before:font-semibold before:text-font-important-light before:mr-auto first:border-t-0 lg:before:hidden lg:first:border-t lg:table-cell dark:border-base-800 dark:before:text-font-important-dark" %}
+{% with head="align-middle font-semibold px-4 py-3 text-left text-font-important-light dark:text-font-important-dark" %}
+{% with hint="block text-xs font-normal text-base-500 dark:text-base-400 mt-0.5" %}
+<div class="lg:rounded-default -mx-1 px-1 overflow-x-auto lg:border lg:border-base-200 lg:mx-0 lg:px-0 lg:shadow-xs lg:dark:border-base-800 lg:bg-white lg:dark:bg-base-900">
+    <table id="result_list" class="result-list collection-stats-table block border-base-200 border-spacing-none border-separate w-full lg:table">
+        <thead class="hidden lg:table-header-group">
+            <tr>
+                <th class="{{ head }} whitespace-nowrap" scope="col">Настройка поиска</th>
+                <th class="{{ head }} whitespace-nowrap" scope="col">Найдено</th>
+                <th class="{{ head }} whitespace-nowrap" scope="col">Без мусора</th>
+                <th class="{{ head }} whitespace-nowrap" scope="col">
+                    Без мусора и откликов
+                    <span class="{{ hint }}">(Для откликов)</span>
+                </th>
+                <th class="{{ head }} whitespace-nowrap" scope="col">
+                    Без мусора и отказов
+                    <span class="{{ hint }}">(Надежда)</span>
+                </th>
+                <th class="{{ head }} whitespace-nowrap" scope="col">Откликов</th>
+                <th class="{{ head }} whitespace-nowrap" scope="col">Приглашений</th>
+                <th class="{{ head }} whitespace-nowrap" scope="col">Отказов</th>
+                <th class="{{ head }} whitespace-nowrap" scope="col">В чёрном списке</th>
+            </tr>
+        </thead>
+        <tbody class="block relative lg:table-row-group">
+            {% for row in collection_stats_rows %}
+            <tr class="collection-stats-row data-row block border border-base-200 mb-3 relative rounded-default lg:table-row lg:border-none lg:mb-0 lg:rounded-none dark:border-base-800{% if row.is_total %} collection-stats-row-total bg-base-50 dark:bg-white/[.02]{% endif %}">
+                <th scope="row" class="{{ cell }} collection-stats-cell-label{% if row.is_total %} font-semibold{% endif %}" data-label="Настройка поиска">{{ row.label }}</th>
+                <td class="{{ cell }}{% if row.is_total %} font-semibold{% endif %}" data-label="Найдено">{{ row.total }}</td>
+                <td class="{{ cell }}{% if row.is_total %} font-semibold{% endif %}" data-label="Без мусора">{{ row.clean }}</td>
+                <td class="{{ cell }}{% if row.is_total %} font-semibold{% endif %}" data-label="Без мусора и откликов">{{ row.clean_no_response }}</td>
+                <td class="{{ cell }}{% if row.is_total %} font-semibold{% endif %}" data-label="Без мусора и отказов">{{ row.clean_no_rejection }}</td>
+                <td class="{{ cell }}{% if row.is_total %} font-semibold{% endif %}" data-label="Откликов">{{ row.responded }}</td>
+                <td class="{{ cell }}{% if row.is_total %} font-semibold{% endif %}" data-label="Приглашений">{{ row.invited }}</td>
+                <td class="{{ cell }}{% if row.is_total %} font-semibold{% endif %}" data-label="Отказов">{{ row.rejected }}</td>
+                <td class="{{ cell }}{% if row.is_total %} font-semibold{% endif %}" data-label="В чёрном списке">{{ row.blacklisted }}</td>
+            </tr>
+            {% empty %}
+            <tr class="data-row block border border-base-200 mb-3 relative rounded-default lg:table-row lg:border-none lg:mb-0 lg:rounded-none dark:border-base-800">
+                <td colspan="9" class="collection-stats-cell align-middle px-4 py-6 text-center text-base-500 dark:text-base-400 lg:table-cell">
+                    Нет настроек поиска
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endwith %}{% endwith %}{% endwith %}
+{% endblock %}

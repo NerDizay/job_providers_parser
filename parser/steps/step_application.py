@@ -18,6 +18,7 @@ from parser.logger import Logger
 from parser.steps.base import Step
 from parser.steps.context import ApplicationErrorStrategy, ApplicationMode
 from parser.services.application_result import ApplicationResult
+from parser.vacancy_action import RequiredAction
 
 
 class ApplicationForPositionStep(Step):
@@ -45,7 +46,7 @@ class ApplicationForPositionStep(Step):
         from parser.services.http_application import apply_to_vacancies_http
         from parser.settings import APPLICATION_HTTP_DELAY
 
-        search_config = await self.ctx.db.get_search_config()
+        cover_letter = await self.ctx.db.get_cover_letter_for_vacancies(vacancy_ids)
         fail_fast = (
             self.ctx.options.application_error_strategy
             == ApplicationErrorStrategy.FAIL_FAST
@@ -53,7 +54,7 @@ class ApplicationForPositionStep(Step):
         result = await apply_to_vacancies_http(
             vacancy_ids,
             db=self.ctx.db,
-            cover_letter=search_config.cover_letter,
+            cover_letter=cover_letter,
             delay_seconds=APPLICATION_HTTP_DELAY,
             fail_fast=fail_fast,
         )
@@ -71,12 +72,12 @@ class ApplicationForPositionStep(Step):
             raise RunError("Капча не решена")
 
         dialogs = ApplicationDialogs(self.ctx.page_humanizer)
-        search_config = await self.ctx.db.get_search_config()
+        cover_letter = await self.ctx.db.get_cover_letter_for_vacancies(vacancy_ids)
         await self._respond(
             self.ctx.page,
             vacancy_ids,
             dialogs,
-            cover_letter_text=search_config.cover_letter,
+            cover_letter_text=cover_letter,
         )
 
     async def _respond(
@@ -115,6 +116,10 @@ class ApplicationForPositionStep(Step):
                 await self.ctx.db.mark_vacancy_responded(vacancy_id)
             elif screen is not None and screen.is_skippable:
                 self.ctx.applications_skipped += 1
+                if screen == ApplicationScreen.QUESTIONS_PAGE:
+                    await self.ctx.db.mark_vacancy_required_action(
+                        vacancy_id, RequiredAction.QUESTIONS_PAGE
+                    )
                 msg = f"vacancy {vacancy_id}: пропуск ({screen.value})"
                 self.ctx.run_errors.append(msg)
                 Logger.warning(f"[{idx}/{len(vacancy_ids)}] {msg}")

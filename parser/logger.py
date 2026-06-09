@@ -7,7 +7,11 @@ from enum import Enum
 from pathlib import Path
 from typing import Any, Callable, Optional, TextIO, TypeVar, Union
 
+from parser.log_retention import reserve_slot
+
 LogMessage = Union[str, Callable[..., Optional[str]]]
+
+MAX_RUN_LOG_FILES = 3
 
 F = TypeVar("F", bound=Callable[..., Any])
 
@@ -46,6 +50,7 @@ class Logger:
         cls.close()
         cls._quiet = quiet
         logs_dir.mkdir(parents=True, exist_ok=True)
+        reserve_slot(logs_dir, "run_*.log", MAX_RUN_LOG_FILES)
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
         cls._log_path = logs_dir / f"run_{timestamp}.log"
         cls._file = cls._log_path.open("a", encoding="utf-8")

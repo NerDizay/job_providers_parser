@@ -1,0 +1,11 @@
+#result_list tr.vacancy-row-rejected td {
+    background-color: #fee2e2 !important;
+}
+
+#result_list tr.vacancy-row-invited td {
+    background-color: #dcfce7 !important;
+}
+
+#result_list tr.vacancy-row-action-required td {
+    background-color: #dbeafe !important;
+}

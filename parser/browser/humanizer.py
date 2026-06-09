@@ -11,13 +11,15 @@ from typing import Final, Optional, Union
 from playwright.async_api import Error as PlaywrightError, Locator, Page, TimeoutError as PlaywrightTimeoutError
 
 from parser.browser.playwright_errors import is_browser_closed_error, raise_browser_closed
-from parser.errors import NavigationError, BrowserClosedError
+from parser.errors import BrowserClosedError, NavigationError
+from parser.log_retention import prune_files
 from parser.logger import LogLevel, LogWhen, log
 
 ClickTarget = Union[str, Locator]
 
 GOTO_TIMEOUT_MS: Final = 15_000
 GOTO_WAIT_UNTIL: Final = "commit"
+MAX_PAGE_HTML_FILES = 10
 
 
 class ProfileType(str, Enum):
@@ -217,4 +219,5 @@ class PageHumanizer:
             raise
 
         filepath.write_text(html, encoding="utf-8")
+        prune_files(self.pages_dir, "*.html", MAX_PAGE_HTML_FILES)
         return filepath

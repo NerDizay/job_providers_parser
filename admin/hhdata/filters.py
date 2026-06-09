@@ -12,6 +12,7 @@ from django.forms import DateField
 from django.http import HttpRequest
 from django.utils import timezone
 
+from unfold.contrib.filters.admin import RadioFilter
 from unfold.contrib.filters.forms import RangeDateForm
 
 
@@ -37,7 +38,7 @@ class DateTimeRangeDateFilter(admin.FieldListFilter):
     request = None
     parameter_name = None
     form_class = RangeDateForm
-    template = "unfold/filters/filters_date_range.html"
+    template = "hhdata/filters/date_range.html"
 
     def __init__(self, field, request, params, model, model_admin, field_path):
         self.parameter_name = field_path
@@ -97,3 +98,65 @@ class DateTimeRangeDateFilter(admin.FieldListFilter):
                 },
             ),
         }
+
+
+DEAD_FILTER_EXCLUDE = "no"
+DEAD_FILTER_ONLY = "yes"
+DEAD_FILTER_ALL = "all"
+
+BLACKLIST_FILTER_EXCLUDE = "no"
+BLACKLIST_FILTER_ONLY = "yes"
+BLACKLIST_FILTER_ALL = "all"
+
+EMPLOYER_RESPONSE_NO_REJECTION = "no_rejection"
+
+
+def default_vacancy_list_filters() -> dict[str, str]:
+    return {
+        "dead": DEAD_FILTER_EXCLUDE,
+        "blacklist": BLACKLIST_FILTER_EXCLUDE,
+    }
+
+
+class DeadFilter(RadioFilter):
+    title = "Недоступность"
+    parameter_name = "dead"
+
+    def lookups(self, request, model_admin):
+        return (
+            (DEAD_FILTER_EXCLUDE, "Без недоступных"),
+            (DEAD_FILTER_ONLY, "Недоступные"),
+            (DEAD_FILTER_ALL, "Все"),
+        )
+
+    def queryset(self, request, queryset):
+        value = self.value()
+        if not value:
+            return queryset
+        if value == DEAD_FILTER_ALL:
+            return queryset
+        if value == DEAD_FILTER_ONLY:
+            return queryset.filter(dead=True)
+        return queryset.filter(dead=False)
+
+
+class BlacklistFilter(RadioFilter):
+    title = "Чёрный список"
+    parameter_name = "blacklist"
+
+    def lookups(self, request, model_admin):
+        return (
+            (BLACKLIST_FILTER_EXCLUDE, "Без чёрного списка"),
+            (BLACKLIST_FILTER_ONLY, "Из чёрного списка"),
+            (BLACKLIST_FILTER_ALL, "Все"),
+        )
+
+    def queryset(self, request, queryset):
+        value = self.value()
+        if not value:
+            return queryset
+        if value == BLACKLIST_FILTER_ALL:
+            return queryset
+        if value == BLACKLIST_FILTER_ONLY:
+            return queryset.filter(blacklisted=True)
+        return queryset.filter(blacklisted=False)

@@ -10,6 +10,7 @@ from parser.errors import RunError
 from parser.hh_client import HhApplicantClient, resolve_hh_base_url
 from parser.logger import Logger
 from parser.services.application_result import ApplicationResult
+from parser.vacancy_action import NEGOTIATIONS_LIMIT_EXCEEDED, RequiredAction
 
 
 async def apply_to_vacancies_http(
@@ -35,6 +36,7 @@ async def apply_to_vacancies_http(
             outcome, message = await _apply_one(
                 client,
                 vacancy_id,
+                db=db,
                 cover_letter=cover_letter,
             )
 
@@ -46,6 +48,12 @@ async def apply_to_vacancies_http(
                 result.skipped += 1
                 errors.append(message)
                 Logger.warning(f"[{idx}/{len(vacancy_ids)}] {message}")
+            elif outcome == "limit":
+                result.failed += 1
+                result.limit_reached = True
+                errors.append(message)
+                Logger.warning(f"[{idx}/{len(vacancy_ids)}] {message}")
+                break
             else:
                 result.failed += 1
                 errors.append(message)
@@ -68,6 +76,7 @@ async def _apply_one(
     client: HhApplicantClient,
     vacancy_id: str,
     *,
+    db: Database,
     cover_letter: str,
 ) -> tuple[str, str]:
     try:
@@ -75,6 +84,9 @@ async def _apply_one(
         popup = await client.fetch_popup(vacancy_id)
 
         if popup is None:
+            await db.mark_vacancy_required_action(
+                vacancy_id, RequiredAction.QUESTIONS_PAGE
+            )
             return "skipped", f"vacancy {vacancy_id}: пропуск (questions_page)"
 
         if popup.letter_required and not cover_letter.strip():
@@ -92,6 +104,8 @@ async def _apply_one(
             return "ok", ""
 
         label = apply_result.raw.get("error") or apply_result.raw.get("reason")
+        if label == NEGOTIATIONS_LIMIT_EXCEEDED:
+            return "limit", f"vacancy {vacancy_id}: {label}"
         if label:
             return "failed", f"vacancy {vacancy_id}: {label}"
         return "failed", f"vacancy {vacancy_id}: отклик не принят"

@@ -8,7 +8,12 @@ from typing import Any, Optional
 
 import httpx
 
-from parser.errors import RunError
+from parser.errors import (
+    CaptchaRedirectError,
+    RunError,
+    UnknownRedirectError,
+    VacancyUnavailableError,
+)
 from parser.settings import HH_BASE_URL
 
 
@@ -223,6 +228,15 @@ class HhApplicantClient:
         return parse_apply_payload(payload)
 
     @staticmethod
+    def _ensure_no_unexpected_redirect(request_url: str, response: httpx.Response) -> None:
+        if not response.history and str(response.url).rstrip("/") == request_url.rstrip("/"):
+            return
+        final_url = str(response.url)
+        if "captcha" in final_url.lower():
+            raise CaptchaRedirectError(final_url)
+        raise UnknownRedirectError(final_url)
+
+    @staticmethod
     def _ensure_authenticated(response: httpx.Response) -> None:
         if response.status_code in (401, 403):
             try:
@@ -237,3 +251,24 @@ class HhApplicantClient:
         final_url = str(response.url)
         if "/account/login" in final_url:
             raise RunError("Сессия hh.ru истекла — выполните авторизацию парсером")
+
+    async def fetch_vacancy_page(self, vacancy_id: str) -> str:
+        url = f"{self.base_url}/vacancy/{vacancy_id}"
+        response = await self._client.get(
+            url,
+            headers={
+                "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+                "Referer": f"{self.base_url}/",
+            },
+        )
+        self._ensure_no_unexpected_redirect(url, response)
+        self._ensure_authenticated(response)
+        if response.status_code in (403, 404):
+            raise VacancyUnavailableError(
+                f"Вакансия {vacancy_id} недоступна: HTTP {response.status_code}"
+            )
+        if response.status_code >= 400:
+            raise RunError(
+                f"Не удалось загрузить вакансию {vacancy_id}: HTTP {response.status_code}"
+            )
+        return response.text

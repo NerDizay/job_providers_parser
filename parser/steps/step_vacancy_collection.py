@@ -19,6 +19,7 @@ from parser.errors import RunError
 from parser.search import search_page_url
 from parser.settings import vacancy_url
 from parser.steps.base import Step
+from parser.collection_mode import CollectionMode
 from parser.steps.context import DescriptionCollectionStrategy
 
 
@@ -28,7 +29,10 @@ class VacancyCollectionStep(Step):
     @staticmethod
     def _parse_vacancies_count(title_text: str) -> Optional[int]:
         """Извлекает количество вакансий из заголовка страницы поиска."""
-        match = re.search(r"Найден[ао]? ([\d\s]+) ваканси", title_text)
+        match = re.search(
+            r"Найден[ао]? ([\d\s]+) (?:подходящих )?ваканси",
+            title_text,
+        )
         if not match:
             return None
 
@@ -78,16 +82,25 @@ class VacancyCollectionStep(Step):
             self.ctx.options.max_pages,
             (total_count + self.VACANCIES_PER_PAGE - 1) // self.VACANCIES_PER_PAGE,
         )
+        mode_label = (
+            "подборка под резюме"
+            if self.ctx.options.collection_mode == CollectionMode.RECOMMENDATIONS
+            else "поиск"
+        )
         Logger.info(
             f"Парсинг {pages_to_parse} стр. из {total_count:,} вакансий "
-            f"(MAX_PAGES={self.ctx.options.max_pages}, "
+            f"({mode_label}, MAX_PAGES={self.ctx.options.max_pages}, "
             f"описание={self.ctx.options.description_collection.value})"
         )
 
         await self.ctx.page_humanizer.save_page(page, "search_page_1")
 
+        search_config_id = await self.ctx.db.get_search_config_id_for_collection(
+            self.ctx.options.collection_mode.value
+        )
+
         vacancies, processed_count, captcha_detected = await self._parse_vacancies_pages(
-            page, total_count
+            page, total_count, search_config_id
         )
 
         stats = {
@@ -125,7 +138,7 @@ class VacancyCollectionStep(Step):
         return 0
 
     async def _parse_vacancies_pages(
-        self, page: Page, total_count: int
+        self, page: Page, total_count: int, search_config_id: int
     ) -> tuple[List[Vacancy], int, bool]:
         vacancies: List[Vacancy] = []
         processed_ids: set[str] = set()
@@ -136,7 +149,7 @@ class VacancyCollectionStep(Step):
 
         for page_num in range(1, pages_to_parse + 1):
             vacancies_on_page, cards_on_page, page_ids, captcha_on_page = (
-                await self._parse_vacancy_list(page)
+                await self._parse_vacancy_list(page, search_config_id)
             )
             vacancies.extend(vacancies_on_page)
             processed_ids.update(page_ids)
@@ -158,7 +171,7 @@ class VacancyCollectionStep(Step):
         return vacancies, len(processed_ids), False
 
     async def _parse_vacancy_list(
-        self, page: Page
+        self, page: Page, search_config_id: int
     ) -> tuple[List[Vacancy], int, set[str], bool]:
         vacancies: List[Vacancy] = []
         processed_ids: set[str] = set()
@@ -209,6 +222,7 @@ class VacancyCollectionStep(Step):
                 page, vacancy, already_exists, search_url
             )
             await self.ctx.db.save_vacancy(vacancy)
+            await self.ctx.db.link_vacancy_search_config(vacancy.id, search_config_id)
             processed_ids.add(vacancy.id)
             if not already_exists:
                 vacancies.append(vacancy)
@@ -332,6 +346,10 @@ class VacancyCollectionStep(Step):
         return " ".join(text.split()).strip()
 
     async def _go_to_next_page(self, page: Page, current_page: int) -> None:
+        if self.ctx.options.collection_mode == CollectionMode.RECOMMENDATIONS:
+            await self._go_to_next_page_via_pager(page, current_page)
+            return
+
         # hh.ru: page=0 — первая страница; после current_page (1-based) идём на page=current_page
         url_page = current_page
         next_url = search_page_url(page.url, url_page)
@@ -342,6 +360,38 @@ class VacancyCollectionStep(Step):
             save_name=f"search_page_{current_page + 1}",
             delay=DelayType.BETWEEN_PAGES,
         )
+
+    async def _go_to_next_page_via_pager(self, page: Page, current_page: int) -> None:
+        """Переход по кнопкам пагинации (сохраняет search_session_id в URL)."""
+        next_page_num = current_page + 1
+        save_name = f"search_page_{next_page_num}"
+
+        next_btn = page.locator(SearchPageSelectors.PAGER_NEXT).first
+        if await next_btn.count() > 0:
+            await self.ctx.page_humanizer.navigate(
+                page,
+                click=next_btn,
+                save_name=save_name,
+                delay=DelayType.BETWEEN_PAGES,
+            )
+            self.ctx.search_url = page.url
+            return
+
+        page_links = page.locator(SearchPageSelectors.PAGE_BUTTON)
+        for index in range(await page_links.count()):
+            link = page_links.nth(index)
+            label = (await link.text_content() or "").strip()
+            if label == str(next_page_num):
+                await self.ctx.page_humanizer.navigate(
+                    page,
+                    click=link,
+                    save_name=save_name,
+                    delay=DelayType.BETWEEN_PAGES,
+                )
+                self.ctx.search_url = page.url
+                return
+
+        raise NavigationError(f"Кнопка страницы {next_page_num} не найдена")
 
     async def _safe_get_text(self, card, selector: str) -> str:
         element = card.locator(selector)

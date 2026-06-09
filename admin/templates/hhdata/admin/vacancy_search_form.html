@@ -1,0 +1,45 @@
+{% load i18n %}
+
+{% if cl.search_fields %}
+    <div id="toolbar">
+        <form {% if not cl.is_dataset %}id="changelist-search" x-data="searchForm()"{% endif %} method="get" role="search">
+            <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
+                <div class="bg-white border border-base-200 flex flex-row items-center px-3 rounded-default relative shadow-xs w-full focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-primary-600 lg:w-96 dark:bg-base-900 dark:border-base-700">
+                    <button type="submit" class="flex items-center focus:outline-hidden" id="searchbar-submit">
+                        <span class="material-symbols-outlined md-18 text-base-400 dark:text-base-500">search</span>
+                    </button>
+
+                    <input type="text"
+                           x-ref="searchInput"
+                           {% if not cl.is_dataset %}x-on:keydown.window="applyShortcut($event)"{% endif %}
+                           class="grow font-medium min-w-0 overflow-hidden p-2 placeholder-font-subtle-light truncate focus:outline-hidden dark:bg-base-900 dark:placeholder-font-subtle-dark dark:text-font-default-dark"
+                           name="q"
+                           value="{{ cl.query }}"
+                           {% if not cl.is_dataset %}id="searchbar"{% endif %}
+                           placeholder="{% if cl.search_help_text %}{{ cl.search_help_text }}{% else %}ID, название, компания{% endif %}" />
+
+                    {% if not cl.is_dataset %}
+                        {% include "unfold/helpers/shortcut.html" with shortcut="/" %}
+                    {% endif %}
+                </div>
+
+                <div class="bg-white border border-base-200 flex flex-row items-center px-3 rounded-default relative shadow-xs w-full focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-primary-600 lg:w-80 dark:bg-base-900 dark:border-base-700">
+                    <span class="material-symbols-outlined md-18 text-base-400 dark:text-base-500">block</span>
+                    <input type="text"
+                           class="grow font-medium min-w-0 overflow-hidden p-2 placeholder-font-subtle-light truncate focus:outline-hidden dark:bg-base-900 dark:placeholder-font-subtle-dark dark:text-font-default-dark"
+                           name="title_exclude"
+                           value="{{ request.GET.title_exclude|default:'' }}"
+                           placeholder="Исключить из названия (через запятую)" />
+                </div>
+            </div>
+
+            {% for key, values in request.GET.lists %}
+                {% if key != "q" and key != "title_exclude" and key != "p" and key != "e" %}
+                    {% for value in values %}
+                        <input type="hidden" name="{{ key }}" value="{{ value }}">
+                    {% endfor %}
+                {% endif %}
+            {% endfor %}
+        </form>
+    </div>
+{% endif %}

@@ -49,11 +49,11 @@ async def apply_to_vacancies(
         if resolved_mode == "http":
             from parser.services.http_application import apply_to_vacancies_http
 
-            search_config = await db.get_search_config()
+            cover_letter = await db.get_cover_letter_for_vacancies(vacancy_ids)
             return await apply_to_vacancies_http(
                 vacancy_ids,
                 db=db,
-                cover_letter=search_config.cover_letter,
+                cover_letter=cover_letter,
                 delay_seconds=APPLICATION_HTTP_DELAY,
             )
 

@@ -1,14 +1,13 @@
 """Детект капчи и ожидание ручного решения"""
 
-from typing import Callable, Optional
+import asyncio
 
 from playwright.async_api import Page
 
 from parser.browser.selectors import CaptchaPageSelectors
 from parser.logger import Logger, LogLevel, LogWhen, log
 
-
-WaitCallback = Callable[[], None]
+CAPTCHA_PAGE_READY_TIMEOUT_SECONDS = 15.0
 
 
 async def is_captcha_present(page: Page) -> bool:
@@ -52,33 +51,77 @@ async def _has_captcha_form(page: Page) -> bool:
     return await captcha_form.count() > 0
 
 
+async def wait_for_captcha_page_ready(
+    page: Page,
+    *,
+    timeout_seconds: float = CAPTCHA_PAGE_READY_TIMEOUT_SECONDS,
+) -> None:
+    """Ждёт появления элементов капчи, чтобы не принять пустую загрузку за «решено»."""
+    if "captcha" not in page.url.lower():
+        return
+
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + timeout_seconds
+    while loop.time() < deadline:
+        if await is_captcha_present(page):
+            return
+        await asyncio.sleep(0.2)
+
+
+async def is_captcha_resolved(page: Page) -> bool:
+    """True — капча решена: редирект с /captcha или элементы исчезли."""
+    if "captcha" not in page.url.lower():
+        return True
+    return not await is_captcha_present(page)
+
+
 async def wait_until_resolved(
     page: Page,
     *,
-    on_wait: Optional[WaitCallback] = None,
+    timeout_seconds: float | None = None,
+    poll_interval_seconds: float | None = None,
 ) -> bool:
-    """Ждёт, пока пользователь решит капчу. True — капчи больше нет."""
-    if not await is_captcha_present(page):
+    """Ждёт, пока пользователь решит капчу в браузере. True — капчи больше нет."""
+    from parser.settings import (
+        CAPTCHA_POLL_INTERVAL_SECONDS,
+        CAPTCHA_WAIT_TIMEOUT_SECONDS,
+    )
+
+    timeout = (
+        CAPTCHA_WAIT_TIMEOUT_SECONDS
+        if timeout_seconds is None
+        else timeout_seconds
+    )
+    poll_interval = (
+        CAPTCHA_POLL_INTERVAL_SECONDS
+        if poll_interval_seconds is None
+        else poll_interval_seconds
+    )
+
+    await wait_for_captcha_page_ready(page)
+
+    if await is_captcha_resolved(page):
         return True
 
     Logger.error("Капча обнаружена!")
-    Logger.milestone("Реши капчу в браузере, затем Enter в терминале")
+    Logger.milestone("Реши капчу в браузере — продолжим автоматически")
 
-    if on_wait is not None:
-        on_wait()
-    else:
-        input("Нажми Enter когда капча решена...")
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + timeout
 
-    if await is_captcha_present(page):
-        Logger.error("Капча не решена")
-        return False
+    while loop.time() < deadline:
+        await asyncio.sleep(poll_interval)
+        if await is_captcha_resolved(page):
+            Logger.success("Капча решена, продолжаем...")
+            return True
 
-    Logger.success("Капча решена, продолжаем...")
-    return True
+    Logger.error("Таймаут ожидания решения капчи")
+    return False
 
 
 async def resolve_captcha_if_present(page: Page) -> bool:
     """True — можно продолжать, False — капча не решена."""
-    if not await is_captcha_present(page):
+    await wait_for_captcha_page_ready(page)
+    if await is_captcha_resolved(page):
         return True
     return await wait_until_resolved(page)

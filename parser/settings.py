@@ -30,11 +30,20 @@ RECORD_HAR = env.bool("RECORD_HAR", False)
 HUMANIZER_PROFILE = ProfileType(env.str("HUMANIZER_PROFILE", ProfileType.SAFE.value))
 APPLICATION_MODE = env.str("APPLICATION_MODE", "http")
 APPLICATION_HTTP_DELAY = env.float("APPLICATION_HTTP_DELAY", 1.0)
+STATUS_CHECK_COOLDOWN_HOURS = env.int("STATUS_CHECK_COOLDOWN_HOURS", 24)
+CAPTCHA_WAIT_TIMEOUT_SECONDS = env.int("CAPTCHA_WAIT_TIMEOUT_SECONDS", 300)
+CAPTCHA_POLL_INTERVAL_SECONDS = env.float("CAPTCHA_POLL_INTERVAL_SECONDS", 1.0)
 DESCRIPTION_COLLECTION = env.str("DESCRIPTION_COLLECTION", "snippet")
 
-HH_BASE_URL = "https://hh.ru"
+HEADHUNTER_JOB_PROVIDER_NAME = "HeadHunter"
+
+HH_BASE_URL = env.str("HH_BASE_URL", "https://hh.ru")
 LOGIN_URL = f"{HH_BASE_URL}/account/login?role=applicant"
 SEARCH_URL = f"{HH_BASE_URL}/search/vacancy"
+
+# Режим recommendations: подборка вакансий под резюме (from=resumelist)
+HH_RESUME_HASH: Optional[str] = env.str("HH_RESUME_HASH", None)
+COLLECTION_MODE = env.str("COLLECTION_MODE", "search")
 
 
 def ensure_logs_dir() -> None:

@@ -22,7 +22,8 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
-    "hhdata",
+    "django_celery_results",
+    "hhdata.apps.HhdataConfig",
 ]
 
 MIDDLEWARE = [
@@ -75,8 +76,17 @@ USE_TZ = True
 
 LOCALE_PATHS = [BASE_DIR / "locale"]
 
-STATIC_URL = "static/"
+STATIC_URL = "/static/"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+CELERY_BROKER_URL = env.str(
+    "CELERY_BROKER_URL",
+    "amqp://guest:guest@localhost:5672//",
+)
+CELERY_RESULT_BACKEND = "django-db"
+CELERY_RESULT_EXTENDED = True
+CELERY_TASK_TRACK_STARTED = True
+CELERY_TASK_TIME_LIMIT = 60 * 60
 
 UNFOLD = {
     "SITE_TITLE": "HH Auto — админка",

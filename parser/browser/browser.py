@@ -11,12 +11,14 @@ from playwright.async_api import (
     async_playwright,
 )
 
-from parser.errors import BrowserError
+from parser.log_retention import reserve_slot
 from parser.logger import Logger, LogLevel, LogWhen, log
 
 
 class Browser:
     """Браузер Playwright с HAR и cookies."""
+
+    MAX_HAR_FILES = 1
 
     def __init__(
         self,
@@ -32,6 +34,7 @@ class Browser:
     def get_har_path(logs_dir: Path) -> Path:
         har_dir = logs_dir / "har"
         har_dir.mkdir(parents=True, exist_ok=True)
+        reserve_slot(har_dir, "*.har", Browser.MAX_HAR_FILES)
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
         return har_dir / f"session_{timestamp}.har"
 

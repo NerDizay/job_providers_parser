@@ -1,0 +1,30 @@
+#result_list.collection-stats-table .collection-stats-cell a,
+#result_list .collection-stats-cell a {
+    color: var(--color-primary-600, #2563eb);
+    font-weight: 500;
+    text-decoration: none;
+    transition: color 0.15s ease;
+}
+
+#result_list .collection-stats-cell a:hover {
+    color: var(--color-primary-700, #1d4ed8);
+    text-decoration: underline;
+}
+
+#result_list .collection-stats-cell .collection-stats-zero {
+    color: #9ca3af;
+}
+
+#result_list tr.collection-stats-row-total .collection-stats-cell {
+    border-top-width: 2px;
+}
+
+@media (min-width: 1024px) {
+    #result_list .collection-stats-cell {
+        min-width: 7rem;
+    }
+
+    #result_list .collection-stats-cell-label {
+        min-width: 12rem;
+    }
+}

@@ -9,13 +9,16 @@ from parser.errors import RunError
 from parser.settings import (
     APPLICATION_MODE,
     BROWSER_HEADLESS,
+    COLLECTION_MODE,
     DESCRIPTION_COLLECTION,
+    HH_RESUME_HASH,
     HUMANIZER_PROFILE,
     LOG_VERBOSE,
     MAX_PAGES,
     USE_COOKIES,
 )
 from parser.browser import ProfileType
+from parser.collection_mode import CollectionMode
 from parser.steps import (
     ApplicationErrorStrategy,
     ApplicationMode,
@@ -86,7 +89,24 @@ def parse_args() -> argparse.Namespace:
         help="Режим откликов при --click: http (быстро) или browser (Playwright). "
         "По умолчанию APPLICATION_MODE из .env",
     )
+    parser.add_argument(
+        "--recommendations",
+        action="store_true",
+        help="Сбор подборки вакансий под резюме (HH_RESUME_HASH в .env, пагинация по клику)",
+    )
     return parser.parse_args()
+
+
+def _resolve_collection_mode(args: argparse.Namespace) -> CollectionMode:
+    if args.recommendations:
+        return CollectionMode.RECOMMENDATIONS
+    try:
+        return CollectionMode(COLLECTION_MODE)
+    except ValueError as exc:
+        allowed = ", ".join(mode.value for mode in CollectionMode)
+        raise SystemExit(
+            f"Неверный COLLECTION_MODE={COLLECTION_MODE!r}. Допустимо: {allowed}"
+        ) from exc
 
 
 async def main() -> None:
@@ -129,6 +149,14 @@ async def main() -> None:
     else:
         application_mode = ApplicationMode(APPLICATION_MODE)
 
+    collection_mode = _resolve_collection_mode(args)
+    if collection_mode == CollectionMode.RECOMMENDATIONS and not HH_RESUME_HASH:
+        raise SystemExit(
+            "Для --recommendations или COLLECTION_MODE=recommendations "
+            "нужен HH_RESUME_HASH в .env "
+            "(хеш резюме из URL: ?resume=...&from=resumelist)"
+        )
+
     options = RunOptions(
         max_pages=max_pages,
         headless=headless,
@@ -138,6 +166,7 @@ async def main() -> None:
         application_mode=application_mode,
         application_error_strategy=application_error_strategy,
         description_collection=description_collection,
+        collection_mode=collection_mode,
         quiet=quiet,
     )
     await Runner(options).run()

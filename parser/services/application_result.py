@@ -9,4 +9,5 @@ class ApplicationResult:
     failed: int = 0
     skipped: int = 0
     cancelled: bool = False
+    limit_reached: bool = False
     errors: list[str] = field(default_factory=list)

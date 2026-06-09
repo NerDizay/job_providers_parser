@@ -27,6 +27,7 @@ class SearchPageSelectors:
     VACANCY_SNIPPET_REQUIREMENT = '[data-qa="vacancy-serp__vacancy_snippet_requirement"]'
     VACANCY_SNIPPET_RESPONSIBILITY = '[data-qa="vacancy-serp__vacancy_snippet_responsibility"]'
 
+    PAGER_NEXT = 'a[data-qa="pager-next"]'
     PAGE_BUTTON = 'a[data-qa="pager-page"]'
     PAGE_BUTTON_HREF_PATTERN = '&page={page}&'
     PAGE_BUTTON_HREF_PATTERN_START = '?page={page}&'
