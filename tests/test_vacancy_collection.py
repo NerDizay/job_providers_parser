@@ -23,6 +23,15 @@ def test_parse_vacancies_count_resume_recommendations() -> None:
     )
 
 
+def test_parse_vacancies_count_resume_recommendations_singular() -> None:
+    assert (
+        VacancyCollectionStep._parse_vacancies_count(
+            "Найдена 241 подходящая вакансия для резюме"
+        )
+        == 241
+    )
+
+
 def test_parse_vacancies_count_not_found() -> None:
     assert VacancyCollectionStep._parse_vacancies_count("Поиск вакансий") is None
 

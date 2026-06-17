@@ -9,7 +9,7 @@ from django.utils.safestring import SafeString
 from unfold.admin import ModelAdmin
 from unfold.contrib.filters.admin import RadioFilter
 
-from .actions import check_vacancy_status, respond_to_vacancies
+from .actions import blacklist_vacancies, check_vacancy_status, respond_to_vacancies
 from .admin_mixins import PreserveChangelistFiltersMixin
 from .filters import (
     BlacklistFilter,
@@ -273,7 +273,7 @@ VACANCY_FILTER_REGISTRY = {
 class VacancyAdmin(PreserveChangelistFiltersMixin, ReadOnlyAdminMixin, ModelAdmin):
     form = VacancyAdminForm
     change_list_template = "admin/hhdata/vacancy/change_list.html"
-    actions = (respond_to_vacancies, check_vacancy_status)
+    actions = (respond_to_vacancies, check_vacancy_status, blacklist_vacancies)
     list_filter_submit = True
     list_display = (
         "id_display",

@@ -30,7 +30,7 @@ class VacancyCollectionStep(Step):
     def _parse_vacancies_count(title_text: str) -> Optional[int]:
         """Извлекает количество вакансий из заголовка страницы поиска."""
         match = re.search(
-            r"Найден[ао]? ([\d\s]+) (?:подходящих )?ваканси",
+            r"Найден[ао]? ([\d\s]+) (?:подходящ\w+ )?ваканси",
             title_text,
         )
         if not match:

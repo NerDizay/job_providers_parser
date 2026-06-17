@@ -4,6 +4,7 @@ from django.contrib import admin, messages
 from django.db.models import Q
 from django.utils import timezone
 
+from hhdata.blacklist import blacklist_vacancy_queryset
 from hhdata.task_dispatch import _run_sync_respond, _run_sync_status, dispatch_task
 from parser.settings import STATUS_CHECK_COOLDOWN_HOURS
 
@@ -33,6 +34,24 @@ def respond_to_vacancies(modeladmin, request, queryset) -> None:
             "Результат появится в уведомлении."
         ),
     )
+
+
+@admin.action(description="В чёрный список")
+def blacklist_vacancies(modeladmin, request, queryset) -> None:
+    updated, already_blacklisted = blacklist_vacancy_queryset(queryset)
+
+    if updated == 0:
+        modeladmin.message_user(
+            request,
+            "Все выбранные вакансии уже в чёрном списке.",
+            messages.WARNING,
+        )
+        return
+
+    message = f"В чёрный список добавлено вакансий: {updated}."
+    if already_blacklisted:
+        message += f" Уже были в списке: {already_blacklisted}."
+    modeladmin.message_user(request, message, messages.SUCCESS)
 
 
 @admin.action(description="Проверить состояние")
